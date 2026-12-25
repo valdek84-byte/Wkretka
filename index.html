@@ -99,7 +99,7 @@
                         <span id="diag-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 animate-pulse"></span>
                         <span id="diag-text" class="text-slate-300 truncate">Łączenie z serwerem sygnalizacyjnym PeerJS...</span>
                     </div>
-                    <button type="button" id="diag-retry-btn" onclick="initPeerConnection()" class="hidden shrink-0 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg font-semibold border border-slate-700">
+                    <button type="button" id="diag-retry-btn" onclick="initPeerConnection(true)" class="hidden shrink-0 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg font-semibold border border-slate-700">
                         Odśwież
                     </button>
                 </div>
@@ -522,20 +522,36 @@
     </div>
 
     <script>
+        // ==========================================
+        // KONFIGURACJA PEERJS (WEBRTC P2P + FALLBACK)
+        // ==========================================
         const PEER_PREFIX = 'wkretka-pl-v1-';
         const MAX_ROUNDS = 50;
         const SETTINGS_STORAGE_KEY = 'wkretka_settings_v1';
 
-        const PEER_CONFIG = {
-            debug: 0,
-            config: {
-                iceServers: [
-                    { urls: 'stun:stun.l.google.com:19302' },
-                    { urls: 'stun:stun1.l.google.com:19302' },
-                    { urls: 'stun:stun2.l.google.com:19302' }
-                ]
-            }
-        };
+        const PEER_BROKERS = [
+            { label: 'PeerJS Cloud (domyślny)', opts: {} },
+            { label: 'PeerJS Cloud (port 443)', opts: { host: '0.peerjs.com', port: 443, path: '/', secure: true } }
+        ];
+        let brokerIndex = 0;
+        let peerConnectTimer = null;
+        let createRoomTimer = null;
+
+        function buildPeerConfig() {
+            return {
+                debug: 0,
+                ...(PEER_BROKERS[brokerIndex]?.opts || {}),
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' },
+                        { urls: 'stun:stun2.l.google.com:19302' }
+                        // Opcjonalny serwer TURN dla restrykcyjnych sieci LTE/5G / NAT:
+                        // { urls: 'turn:TWOJ_TURN:3478?transport=udp', username: 'LOGIN', credential: 'HASLO' }
+                    ]
+                }
+            };
+        }
 
         const AVATARS = [
             { id: 'fox', icon: '🦊', color: '#f97316', name: 'Lis' },
@@ -1161,6 +1177,8 @@
         }
 
         function cleanupPeer() {
+            clearTimeout(peerConnectTimer);
+            clearTimeout(createRoomTimer);
             try {
                 if (hostConn) { hostConn.close(); hostConn = null; }
                 Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
@@ -1184,7 +1202,8 @@
             }
         }
 
-        window.initPeerConnection = () => {
+        window.initPeerConnection = (forceNextBroker = false) => {
+            clearTimeout(peerConnectTimer);
             cleanupPeer();
             showLobbyError(null);
 
@@ -1193,36 +1212,60 @@
                 return;
             }
             if (!navigator.onLine) {
-                setNetStatus('error', 'Brak internetu', 'Sprawdź połączenie z internetem i odśwież.', true);
+                setNetStatus('error', 'Brak internetu', 'Włącz Wi-Fi lub dane komórkowe i kliknij Odśwież.', true);
                 return;
             }
 
-            setNetStatus('connecting', 'Łączenie z serwerem...', 'Łączenie z serwerem sygnalizacyjnym PeerJS...', false);
+            if (forceNextBroker) {
+                brokerIndex = (brokerIndex + 1) % PEER_BROKERS.length;
+            }
+
+            const brokerName = PEER_BROKERS[brokerIndex].label;
+            setNetStatus('connecting', 'Łączenie...', `Próba połączenia: ${brokerName}`, false);
+
+            peerConnectTimer = setTimeout(() => {
+                if (!peerReady) {
+                    if (brokerIndex + 1 < PEER_BROKERS.length) {
+                        window.initPeerConnection(true);
+                    } else {
+                        brokerIndex = 0;
+                        setNetStatus('error', 'Limit czasu', 'Serwer sygnalizacyjny nie odpowiada. Kliknij Odśwież.', true);
+                        resetLobbyButtons();
+                    }
+                }
+            }, 6000);
 
             try {
-                const p = new Peer(undefined, PEER_CONFIG);
+                const p = new Peer(undefined, buildPeerConfig());
                 peer = p;
 
                 p.on('open', (id) => {
+                    clearTimeout(peerConnectTimer);
                     myPeerId = id;
                     peerReady = true;
-                    setNetStatus('ready', 'Gotowy do gry P2P', 'Połączono z serwerem sygnalizacyjnym WebRTC', false);
+                    setNetStatus('ready', 'Gotowy P2P', `Połączono (${brokerName})`, false);
                 });
 
                 p.on('error', (err) => {
+                    clearTimeout(peerConnectTimer);
                     const msg = String(err?.message || err || '');
                     const isSec = err?.type === 'security' || err?.name === 'SecurityError' || msg.includes('SecurityError');
                     if (isSec) {
-                        setNetStatus('error', 'Podgląd blokuje WebSocket', 'Środowisko podglądu blokuje WebSocket. Otwórz plik na hostingu HTTPS, aby łączyć telefony.', false);
-                        showLobbyError('Ten podgląd blokuje połączenia WebSocket. Po uruchomieniu na hostingu HTTPS łączenie wielu telefonów będzie działać normalnie.');
+                        setNetStatus('error', 'Blokada WebSocket', 'Otwórz grę na hostingu HTTPS (nie w podglądzie).', false);
+                        showLobbyError('Środowisko podglądu blokuje połączenia WebSocket. Uruchom grę z linku HTTPS (np. GitHub Pages).');
                     } else if (err.type === 'peer-unavailable') {
                         showLobbyError('Nie znaleziono pokoju o podanym kodzie.');
+                    } else if (brokerIndex + 1 < PEER_BROKERS.length) {
+                        window.initPeerConnection(true);
+                        return;
                     } else {
-                        setNetStatus('error', 'Błąd sieci P2P', 'Problem z połączeniem – kliknij Odśwież.', true);
+                        brokerIndex = 0;
+                        setNetStatus('error', 'Błąd P2P', 'Nie udało się połączyć z serwerem. Kliknij Odśwież.', true);
                     }
                     resetLobbyButtons();
                 });
             } catch (e) {
+                clearTimeout(peerConnectTimer);
                 setNetStatus('error', 'Błąd WebRTC', 'Nie udało się zainicjalizować połączenia.', true);
                 resetLobbyButtons();
             }
@@ -1262,11 +1305,21 @@
 
             setNetStatus('connecting', 'Tworzenie pokoju...', `Rejestrowanie pokoju ${code}...`, false);
 
+            createRoomTimer = setTimeout(() => {
+                if (!roomCode) {
+                    cleanupPeer();
+                    setNetStatus('error', 'Limit czasu', 'Rejestracja pokoju trwała zbyt długo. Spróbuj ponownie.', true);
+                    showLobbyError('Serwer sygnalizacyjny nie odpowiedział w czasie 7 sekund. Kliknij Odśwież i spróbuj ponownie.');
+                    resetLobbyButtons();
+                }
+            }, 7000);
+
             try {
-                const hp = new Peer(hostPeerId, PEER_CONFIG);
+                const hp = new Peer(hostPeerId, buildPeerConfig());
                 peer = hp;
 
                 hp.on('open', (id) => {
+                    clearTimeout(createRoomTimer);
                     myPeerId = id;
                     peerReady = true;
                     roomCode = code;
@@ -1286,6 +1339,7 @@
                 hp.on('connection', (conn) => handleIncomingClient(conn));
 
                 hp.on('error', (err) => {
+                    clearTimeout(createRoomTimer);
                     if (err.type === 'unavailable-id') {
                         resetLobbyButtons();
                         window.createRoom();
@@ -1296,9 +1350,11 @@
                     showLobbyError(isSec
                         ? 'Środowisko podglądu blokuje WebSocket. Otwórz grę z hostingu HTTPS, aby połączyć telefony.'
                         : 'Nie udało się utworzyć pokoju (' + err.type + ').');
+                    setNetStatus('error', 'Błąd pokoju', 'Kliknij Odśwież i spróbuj ponownie.', true);
                     resetLobbyButtons();
                 });
             } catch (e) {
+                clearTimeout(createRoomTimer);
                 showLobbyError('Błąd tworzenia pokoju P2P.');
                 resetLobbyButtons();
             }
@@ -1475,7 +1531,7 @@
             };
 
             if (!peer || peer.destroyed) {
-                window.initPeerConnection();
+                window.initPeerConnection(false);
                 setTimeout(() => {
                     if (peer && !peer.destroyed) doConnect();
                     else {
@@ -1572,4 +1628,443 @@
             if (!isHost || lobbyPlayers.length < 2) return;
             ensureAudio();
 
-            const totalRounds = clampRounds(document
+            const totalRounds = clampRounds(document.getElementById('rounds-number-input')?.value);
+            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
+            const startBtn = document.getElementById('start-game-btn');
+
+            if (startBtn) {
+                startBtn.disabled = true;
+                startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pobieranie z Wikipedii PL...';
+            }
+
+            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
+            gameState = createInitialGameState(lobbyPlayers, totalRounds, deck, netUsed);
+            showGameScreen();
+            syncState();
+            beep(988, 0.15);
+
+            if (startBtn) {
+                startBtn.disabled = false;
+                startBtn.innerHTML = 'Rozpocznij rozgrywkę';
+            }
+        };
+
+        window.hostRestartGame = async () => {
+            if (!isHost || !gameState) return;
+            const active = gameState.players
+                .filter(p => !p.disconnected)
+                .map(p => ({
+                    peerId: p.peerId,
+                    name: p.name,
+                    avatarId: AVATARS.find(a => a.icon === p.icon)?.id || 'fox'
+                }));
+            const totalRounds = clampRounds(gameState.totalRounds);
+            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
+            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
+            gameState = createInitialGameState(active, totalRounds, deck, netUsed);
+            syncState();
+        };
+
+        function pushFeed(msg) {
+            gameState.feed.unshift(msg);
+            if (gameState.feed.length > 35) gameState.feed.pop();
+        }
+
+        function getActivePlayers() {
+            return gameState.players.filter(p => !p.disconnected);
+        }
+
+        function checkAllSubmitted() {
+            const active = getActivePlayers();
+            if (!active.every(p => Boolean(gameState.submissions[p.peerId]))) return;
+
+            const prompt = gameState.deck[gameState.round - 1] || { truth: 'Prawdziwy fakt' };
+            const list = [{
+                id: `TRUTH_${gameState.round}`,
+                text: prompt.truth,
+                isTruth: true,
+                authorPeerId: null,
+                authorName: 'Poprawna odpowiedź',
+                voterIds: []
+            }];
+
+            Object.entries(gameState.submissions).forEach(([peerId, text], idx) => {
+                if (text.toLowerCase() === prompt.truth.toLowerCase()) return;
+                const author = gameState.players.find(p => p.peerId === peerId);
+                list.push({
+                    id: `LIE_${gameState.round}_${idx}`,
+                    text,
+                    isTruth: false,
+                    authorPeerId: peerId,
+                    authorName: author ? author.name : 'Gracz',
+                    voterIds: []
+                });
+            });
+
+            gameState.choices = list.sort(() => Math.random() - 0.5);
+            gameState.votes = {};
+            gameState.phase = 'VOTE';
+            pushFeed(`Wszystkie wkrętki gotowe! Czas na głosowanie.`);
+            beep(784, 0.12);
+        }
+
+        function checkAllVoted() {
+            const active = getActivePlayers();
+            if (!active.every(p => Boolean(gameState.votes[p.peerId]))) return;
+
+            gameState.choices.forEach(c => { c.voterIds = []; });
+
+            active.forEach(voter => {
+                const pickedId = gameState.votes[voter.peerId];
+                const chosen = gameState.choices.find(c => c.id === pickedId);
+                if (!chosen || chosen.authorPeerId === voter.peerId) return;
+
+                chosen.voterIds.push(voter.peerId);
+                if (chosen.isTruth) {
+                    voter.score += 2;
+                } else if (chosen.authorPeerId) {
+                    const author = gameState.players.find(p => p.peerId === chosen.authorPeerId);
+                    if (author) author.score += 1;
+                }
+            });
+
+            gameState.phase = 'REVEAL';
+            pushFeed(`Wyniki rundy ${gameState.round} odsłonięte!`);
+            beep(1046, 0.18);
+        }
+
+        window.hostNextRound = () => {
+            if (!isHost || !gameState) return;
+            if (gameState.round >= gameState.totalRounds) {
+                gameState.phase = 'GAME_OVER';
+                pushFeed(`🏆 Koniec rozgrywki!`);
+            } else {
+                gameState.round += 1;
+                gameState.phase = 'SUBMIT';
+                gameState.submissions = {};
+                gameState.choices = [];
+                gameState.votes = {};
+                pushFeed(`Runda ${gameState.round}/${gameState.totalRounds} — wymyślcie kolejną wkrętkę!`);
+            }
+            syncState();
+        };
+
+        const SAMPLE_BLUFFS = [
+            'wprowadzono w XIX wieku ze względów czysto praktycznych',
+            'jest wynikiem przypadkowego odkrycia podczas eksperymentu',
+            'dotyczy wyłącznie wyznaczonych dni tygodnia w całym kraju',
+            'zostało uznane za oficjalny rekord na początku XX wieku'
+        ];
+
+        window.fillSampleBluff = () => {
+            const input = document.getElementById('lie-input');
+            if (!input) return;
+            const promptHint = gameState?.deck?.[gameState.round - 1]?.hint;
+            input.value = promptHint || SAMPLE_BLUFFS[Math.floor(Math.random() * SAMPLE_BLUFFS.length)];
+            input.focus();
+        };
+
+        window.submitLie = () => {
+            if (!gameState || gameState.phase !== 'SUBMIT') return;
+            const input = document.getElementById('lie-input');
+            const text = (input ? input.value : '').trim();
+            if (!text) {
+                showToast('Wpisz najpierw swoją wkrętkę!');
+                return;
+            }
+            if (input) input.value = '';
+            beep(660, 0.1);
+
+            if (isHost) {
+                gameState.submissions[myPeerId] = text.substring(0, 110);
+                checkAllSubmitted();
+                syncState();
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'SUBMIT_LIE', text });
+            }
+        };
+
+        window.submitVote = (choiceId) => {
+            if (!gameState || gameState.phase !== 'VOTE') return;
+            const choice = gameState.choices.find(c => c.id === choiceId);
+            if (!choice || choice.authorPeerId === myPeerId) return;
+            beep(760, 0.1);
+
+            if (isHost) {
+                gameState.votes[myPeerId] = choiceId;
+                checkAllVoted();
+                syncState();
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'SUBMIT_VOTE', choiceId });
+            }
+        };
+
+        function syncState() {
+            if (isHost) {
+                broadcast({ type: 'GAME_SYNC', gameState });
+            }
+            renderGame();
+        }
+
+        function showGameScreen() {
+            switchScreen('screen-game');
+        }
+
+        function renderGame() {
+            if (!gameState) return;
+            const prompt = gameState.deck[gameState.round - 1] || { cat: 'Pytanie', q: '...', truth: '', source: 'Baza' };
+
+            document.getElementById('round-badge').textContent = `Runda ${gameState.round} / ${gameState.totalRounds}`;
+            document.getElementById('category-badge').textContent = prompt.cat;
+            document.getElementById('source-badge').textContent = prompt.source || 'Baza';
+            document.getElementById('prompt-text').textContent = prompt.q;
+
+            const phaseNames = {
+                SUBMIT: 'Blefowanie',
+                VOTE: 'Głosowanie',
+                REVEAL: 'Wyniki rundy',
+                GAME_OVER: 'Koniec gry'
+            };
+            document.getElementById('phase-label').textContent = phaseNames[gameState.phase] || gameState.phase;
+
+            document.getElementById('phase-submit-card').classList.toggle('hidden', gameState.phase !== 'SUBMIT');
+            document.getElementById('phase-vote-card').classList.toggle('hidden', gameState.phase !== 'VOTE');
+            document.getElementById('phase-reveal-card').classList.toggle('hidden', gameState.phase !== 'REVEAL');
+            document.getElementById('phase-gameover-card').classList.toggle('hidden', gameState.phase !== 'GAME_OVER');
+
+            const active = getActivePlayers();
+
+            if (gameState.phase === 'SUBMIT') {
+                const doneCount = active.filter(p => Boolean(gameState.submissions[p.peerId])).length;
+                document.getElementById('submit-progress-text').textContent = `${doneCount} / ${active.length} wysłanych`;
+                const mineDone = Boolean(gameState.submissions[myPeerId]);
+                document.getElementById('already-submitted-box').classList.toggle('hidden', !mineDone);
+                document.getElementById('submit-form-box').classList.toggle('hidden', mineDone);
+            } else if (gameState.phase === 'VOTE') {
+                const doneCount = active.filter(p => Boolean(gameState.votes[p.peerId])).length;
+                document.getElementById('vote-progress-text').textContent = `${doneCount} / ${active.length} głosów`;
+                const myPick = gameState.votes[myPeerId];
+                const mineVoted = Boolean(myPick);
+                document.getElementById('already-voted-box').classList.toggle('hidden', !mineVoted);
+
+                document.getElementById('vote-options-list').innerHTML = gameState.choices.map(c => {
+                    const isMine = c.authorPeerId === myPeerId;
+                    const chosen = myPick === c.id;
+                    return `
+                    <button type="button" ${mineVoted || isMine ? 'disabled' : ''} onclick="submitVote('${c.id}')"
+                        class="w-full min-h-[54px] text-left bg-slate-950/90 border rounded-2xl p-3.5 sm:p-4 transition flex items-center justify-between gap-3 ${
+                            chosen
+                                ? 'border-amber-400 bg-amber-500/15 text-white'
+                                : isMine
+                                    ? 'border-slate-800 text-slate-500 cursor-not-allowed'
+                                    : 'border-slate-700 hover:border-fuchsia-400 active:scale-[0.99] text-white cursor-pointer disabled:opacity-60'
+                        }">
+                        <span class="font-semibold text-sm sm:text-base leading-snug">„${escapeHtml(c.text)}”</span>
+                        <span class="text-xs font-bold shrink-0 ${isMine ? 'text-slate-500' : chosen ? 'text-amber-300' : 'text-fuchsia-300'}">
+                            ${isMine ? 'Twój blef' : chosen ? 'Twój głos ✓' : 'Głosuj'}
+                        </span>
+                    </button>`;
+                }).join('');
+            } else if (gameState.phase === 'REVEAL') {
+                document.getElementById('reveal-round-tag').textContent = `Runda ${gameState.round} / ${gameState.totalRounds}`;
+                document.getElementById('reveal-truth-banner').textContent = `„${prompt.truth}”`;
+
+                document.getElementById('reveal-options-list').innerHTML = gameState.choices.map(c => {
+                    const voters = (c.voterIds || [])
+                        .map(id => gameState.players.find(p => p.peerId === id)?.name)
+                        .filter(Boolean);
+                    return `
+                    <div class="rounded-2xl p-3.5 sm:p-4 space-y-1.5 border ${
+                        c.isTruth
+                            ? 'bg-emerald-950/50 border-emerald-500/70'
+                            : 'bg-slate-950/90 border-slate-800'
+                    }">
+                        <div class="flex items-start justify-between gap-2 flex-wrap">
+                            <div class="font-bold text-sm sm:text-base leading-snug ${c.isTruth ? 'text-emerald-300' : 'text-white'}">
+                                ${c.isTruth ? '✅ ' : '🎭 '}„${escapeHtml(c.text)}”
+                            </div>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                                c.isTruth
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-fuchsia-500/20 text-fuchsia-300'
+                            }">
+                                ${c.isTruth ? 'POPRAWNA ODPOWIEDŹ (+2 pkt)' : `Blef: ${escapeHtml(c.authorName)} (+1/głos)`}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-400">
+                            Głosowali (${voters.length}): ${voters.length ? voters.map(escapeHtml).join(', ') : 'brak'}
+                        </div>
+                    </div>`;
+                }).join('');
+
+                document.getElementById('reveal-host-box').classList.toggle('hidden', !isHost);
+                document.getElementById('reveal-guest-box').classList.toggle('hidden', isHost);
+            } else if (gameState.phase === 'GAME_OVER') {
+                const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
+                const topScore = sorted[0]?.score ?? 0;
+                const winners = sorted.filter(p => p.score === topScore).map(p => p.name);
+                document.getElementById('gameover-winner-text').innerHTML =
+                    `Zwycięzca: <span class="text-amber-300 font-bold">${escapeHtml(winners.join(' & '))}</span> (${topScore} pkt)!`;
+
+                document.getElementById('gameover-podium').innerHTML = sorted.map((p, idx) => `
+                    <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-mono text-xs text-slate-400">#${idx + 1}</span>
+                            <span class="text-lg">${p.icon}</span>
+                            <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
+                        </div>
+                        <span class="font-mono font-bold text-sm text-amber-300">${p.score} pkt</span>
+                    </div>
+                `).join('');
+
+                document.getElementById('gameover-host-actions').classList.toggle('hidden', !isHost);
+            }
+
+            const ranked = [...gameState.players].sort((a, b) => b.score - a.score);
+            document.getElementById('scoreboard-list').innerHTML = ranked.map(p => {
+                const isMe = p.peerId === myPeerId;
+                return `
+                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-xl px-3 py-2 ${p.disconnected ? 'opacity-50' : ''}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-base shrink-0" style="background:${p.color}">${p.icon}</span>
+                        <div class="truncate">
+                            <div class="font-bold text-xs sm:text-sm text-white truncate flex items-center gap-1">
+                                ${escapeHtml(p.name)}
+                                ${isMe ? '<span class="text-[9px] bg-fuchsia-600/30 text-fuchsia-300 px-1 rounded">Ty</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-bold text-sm text-amber-300 shrink-0">${p.score} pkt</span>
+                </div>`;
+            }).join('');
+
+            document.getElementById('game-feed').innerHTML = gameState.feed.map((entry, idx) => `
+                <div class="py-1 border-b border-slate-800/70 ${idx === 0 ? 'text-fuchsia-200 font-medium' : 'text-slate-400'}">
+                    ${escapeHtml(entry)}
+                </div>
+            `).join('');
+        }
+
+        function switchScreen(id) {
+            ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function copyText(text, msg) {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    showToast(msg);
+                    return;
+                }
+            } catch (e) {}
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            showToast(msg);
+        }
+
+        window.copyRoomCode = () => {
+            if (roomCode) copyText(roomCode, 'Skopiowano kod: ' + roomCode);
+        };
+
+        window.shareOrCopyInvite = async () => {
+            if (!roomCode) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', roomCode);
+            const shareUrl = url.toString();
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'Wkrętka — dołącz do pokoju!',
+                        text: `Dołącz do gry Wkrętka! Kod pokoju: ${roomCode}`,
+                        url: shareUrl
+                    });
+                    return;
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                }
+            }
+            copyText(shareUrl, 'Skopiowano link zaproszenia!');
+        };
+
+        window.openLeaveConfirm = () => {
+            document.getElementById('leave-modal').classList.remove('hidden');
+        };
+
+        window.closeLeaveConfirm = () => {
+            document.getElementById('leave-modal').classList.add('hidden');
+        };
+
+        window.resetToLobby = () => {
+            window.closeLeaveConfirm();
+            roomCode = null;
+            isHost = false;
+            gameState = null;
+            lobbyPlayers = [];
+            document.getElementById('header-room-pill').classList.add('hidden');
+            document.getElementById('leave-btn').classList.add('hidden');
+            switchScreen('screen-lobby');
+            window.initPeerConnection(false);
+        };
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function bindEnterKeys() {
+            document.getElementById('lie-input')?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    window.submitLie();
+                }
+            });
+            document.getElementById('join-code-input')?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    window.joinRoom();
+                }
+            });
+        }
+
+        window.addEventListener('pagehide', () => {
+            cleanupPeer();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAvatarPicker();
+            renderLobbyCategories();
+            bindRoundsControls();
+            bindNameAutosave();
+            bindEnterKeys();
+            loadSavedSettings();
+            renderAvatarPicker();
+            renderLobbyCategories();
+            checkUrlInvite();
+            window.initPeerConnection(false);
+        });
+    </script>
+</body>
+</html>
