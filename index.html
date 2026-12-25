@@ -88,7 +88,7 @@
                 </span>
                 <h2 class="font-display text-3xl font-bold text-white">Wkrętka</h2>
                 <p class="text-fuchsia-100/90 text-xs sm:text-sm mt-1">
-                    Różne kategorie (historia, nauka, przyroda, geografia, kultura, gry i inne) — wymyśl blef i wskaż prawdę!
+                    Lekkie pytania z rotacją kategorii (historia, przyroda, nauka, kosmos, jedzenie, sport, gry i polska geografia) — wymyśl blef i wskaż prawdę!
                 </p>
             </div>
 
@@ -170,16 +170,16 @@
                         </div>
                     </div>
 
-                    <!-- Pytania z polskiej Wikipedii -->
+                    <!-- Pytania z polskiej Wikipedii (tematyczne) -->
                     <div class="pt-1">
                         <label class="flex items-center justify-between gap-3 bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-3 cursor-pointer">
                             <div class="pr-2">
                                 <div class="text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
                                     <i class="fa-brands fa-wikipedia-w text-cyan-400"></i>
-                                    Pytania i fakty z polskiej Wikipedii
+                                    Domieszaj krótkie hasła z polskiej Wikipedii
                                 </div>
                                 <div class="text-[11px] text-slate-400 mt-0.5">
-                                    Pobiera losowe hasła bezpośrednio z pl.wikipedia.org (bez tłumaczenia z angielskiego); przy braku sieci używa bazy lokalnej.
+                                    Szuka krótkich haseł pod wybrane kategorie (w tym polską geografię) i miesza je z lekką bazą lokalną.
                                 </div>
                             </div>
                             <input id="external-prompts-toggle" type="checkbox" checked class="w-5 h-5 accent-fuchsia-500 rounded shrink-0">
@@ -478,7 +478,7 @@
                     </div>
 
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
-                        <span class="text-xs text-slate-300">Pobieraj pytania i fakty z polskiej Wikipedii</span>
+                        <span class="text-xs text-slate-300">Domieszaj krótkie hasła z polskiej Wikipedii</span>
                         <input id="settings-external-prompts" type="checkbox" checked class="w-4 h-4 accent-fuchsia-500 rounded">
                     </label>
 
@@ -574,28 +574,47 @@
             { id: 'Gry', label: 'Gry', icon: '🎮' }
         ];
 
+        const WIKI_CATEGORY_QUERIES = {
+            Historia: ['wynalazek', 'król Polski', 'odkrycie', 'moneta', 'zegar'],
+            Przyroda: ['ssaki', 'ptaki', 'owady', 'drzewa', 'rafy koralowe'],
+            Nauka: ['elektryczność', 'dźwięk', 'optika', 'pierwiastek chemiczny', 'magnes'],
+            Geografia: ['Polska park narodowy', 'Bałtyk', 'Tatry', 'Wisła', 'Mazury'],
+            Kultura: ['film animowany', 'instrument muzyczny', 'baśń', 'komiks', 'teatr'],
+            Kosmos: ['Układ Słoneczny', 'kometa', 'zaćmienie', 'teleskop kosmiczny', 'orbita'],
+            Jedzenie: ['czekolada', 'ser', 'przyprawy', 'pieczywo', 'kawa'],
+            Sport: ['igrzyska olimpijskie', 'szachy', 'tenis', 'lekkoatletyka', 'żeglarstwo'],
+            Gry: ['planszówka', 'szachy', 'kostka do gry', 'konsola gier']
+        };
+
         const LOCAL_PROMPTS = [
-            { cat: 'Historia', q: 'Pierwszy budzik mechaniczny na świecie wybił pobudkę w...', truth: '1787 roku (skonstruowany przez Levi Hutchins)', hint: '1642 roku w jednym z klasztorów', source: 'Baza lokalna' },
-            { cat: 'Historia', q: 'Imperium Osmańskie przestało istnieć oficjalnie w...', truth: '1922 roku (zniesienie sułtanatu)', hint: '1804 roku po wojnach napoleońskich', source: 'Baza lokalna' },
-            { cat: 'Historia', q: 'W starożytnym Rzymie popularnym środkiem do higieny jamy ustnej był...', truth: 'sproszkowany popiół, kora drzew lub węgiel', hint: 'czysty ocet winny z dodatkiem miodu', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Ośmiornice posiadają aż...', truth: 'trzy serca i niebieską krew opartą na miedzi', hint: 'dwa mózgi i przezroczysty pancerz', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Wombaty produkują odchody o charakterystycznym kształcie...', truth: 'sześcianu, dzięki czemu nie turlają się i oznaczają teren', hint: 'idealnych kulek do odbijania', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Wydry morskie trzymają się podczas snu za łapki, aby...', truth: 'nie odpłynąć od siebie na falach', hint: 'utrzymać wyższą temperaturę ciała w nocy', source: 'Baza lokalna' },
-            { cat: 'Nauka', q: 'Miód pszczeli przechowywany w szczelnym naczyniu...', truth: 'praktycznie się nie psuje i zachowuje jadalność przez tysiąclecia', hint: 'traci słodycz po dwóch latach od zbioru', source: 'Baza lokalna' },
-            { cat: 'Nauka', q: 'Woda wrze w niższej temperaturze niż 100°C...', truth: 'na dużych wysokościach nad poziomem morza, gdzie ciśnienie jest niższe', hint: 'w naczyniach miedzianych o grubym dnie', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'W Norwegii istnieje miejscowość o nazwie „Å”, co oznacza po prostu...', truth: 'rzekę lub strumień', hint: 'koniec świata na północnym brzegu', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'Najbardziej wysuniętym na północ punktem Unii Europejskiej jest...', truth: 'Nuorgam w Finlandii', hint: 'Rejkjawik na Islandii', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'Morze Martwe w rzeczywistości jest...', truth: 'słonym jeziorem bezodpływowym położonym w depresji', hint: 'zatoką Oceanu Indyjskiego o płytkim dnie', source: 'Baza lokalna' },
-            { cat: 'Kultura', q: 'Słowo „robot” pochodzi od czeskiego słowa oznaczającego...', truth: 'ciężką pracę przymusową lub pańszczyznę (robota)', hint: 'szybką maszynę kroczącą', source: 'Baza lokalna' },
-            { cat: 'Kultura', q: 'Pierwszy e-mail w sieci ARPANET wysłano w...', truth: '1971 roku (Ray Tomlinson)', hint: '1989 roku (Tim Berners-Lee)', source: 'Baza lokalna' },
-            { cat: 'Kosmos', q: 'Jeden dzień na Wenus trwa dłużej niż...', truth: 'rok na Wenus (pełny obieg wokół Słońca)', hint: 'trzy doby na Ziemi', source: 'Baza lokalna' },
-            { cat: 'Kosmos', q: 'Na Marsie zachody Słońca mają odcień...', truth: 'niebieskawy z powodu drobnego pyłu rozpraszającego światło', hint: 'intensywnie fioletowy przez dwutlenek węgla', source: 'Baza lokalna' },
-            { cat: 'Jedzenie', q: 'Ketchup w swojej najwcześniejszej formie w Azji był...', truth: 'sfermentowanym sosem rybnym lub grzybowym bez pomidorów', hint: 'słodkim syropem z czarnego bzu', source: 'Baza lokalna' },
-            { cat: 'Jedzenie', q: 'Z botanicznego punktu widzenia truskawka właściwie nie jest jagodą, za to jagodą jest...', truth: 'arbuz oraz banan', hint: 'orzech włoski i malina', source: 'Baza lokalna' },
-            { cat: 'Sport', q: 'Krążek hokejowy przed meczem bywa trzymany w zamrażarce, aby...', truth: 'mniej się odbijał i płynniej ślizgał po lodzie', hint: 'nie topił się pod wpływem tarcia łyżew', source: 'Baza lokalna' },
-            { cat: 'Sport', q: 'W piłce nożnej rzut rożny wprowadzono oficjalnie po to, aby...', truth: 'zapobiec ciągłemu wybijaniu piłki za linię końcową w obronie', hint: 'przyspieszyć wznowienie gry po faulu w polu karnym', source: 'Baza lokalna' },
-            { cat: 'Gry', q: 'Pierwotna nazwa gry Pac-Man w Japonii brzmiała...', truth: 'Puck-Man (od dźwięku „paku-paku” oznaczającego otwieranie ust)', hint: 'Maze Chaser', source: 'Baza lokalna' },
-            { cat: 'Gry', q: 'Pierwszą grą komputerową w kosmosie (na pokładzie stacji Salut 7 w 1982 r.) był...', truth: 'Starflight / gra kosmiczna uruchomiona na komputerze Bit-01', hint: 'Tetris na przenośnej konsoli', source: 'Baza lokalna' }
+            { cat: 'Historia', q: 'Pierwszy budzik mechaniczny wybił pobudkę w...', truth: '1787 roku', hint: '1642 roku w klasztorze', source: 'Baza lokalna' },
+            { cat: 'Historia', q: 'Imperium Osmańskie przestało istnieć oficjalnie w...', truth: '1922 roku', hint: '1804 roku po wojnach', source: 'Baza lokalna' },
+            { cat: 'Historia', q: 'W starożytnym Rzymie popularną pastą do zębów był...', truth: 'sproszkowany popiół lub węgiel', hint: 'czysty ocet z miodem', source: 'Baza lokalna' },
+            { cat: 'Historia', q: 'Pierwszy banknot w Europie wydrukowano w...', truth: 'Szwecji w XVII wieku', hint: 'Wenecji w XIII wieku', source: 'Baza lokalna' },
+            { cat: 'Przyroda', q: 'Ośmiornice posiadają aż...', truth: 'trzy serca i niebieską krew', hint: 'dwa mózgi i przezroczysty pancerz', source: 'Baza lokalna' },
+            { cat: 'Przyroda', q: 'Wombaty mają odchody o kształcie...', truth: 'sześcianu, żeby się nie turlały', hint: 'idealnych kulek', source: 'Baza lokalna' },
+            { cat: 'Przyroda', q: 'Wydry morskie śpiąc na wodzie, często...', truth: 'trzymają się za łapki', hint: 'owijają się wodorostami za szyję', source: 'Baza lokalna' },
+            { cat: 'Przyroda', q: 'Flamingi są różowe głównie przez...', truth: 'barwniki z jedzenia (krewetki i glony)', hint: 'słońce na równiku', source: 'Baza lokalna' },
+            { cat: 'Nauka', q: 'Miód w szczelnym słoiku...', truth: 'praktycznie się nie psuje', hint: 'traci słodycz po 2 latach', source: 'Baza lokalna' },
+            { cat: 'Nauka', q: 'Woda wrze poniżej 100°C...', truth: 'w górach, gdzie jest niższe ciśnienie', hint: 'w garnkach z miedzi', source: 'Baza lokalna' },
+            { cat: 'Nauka', q: 'Błyskawica jest zazwyczaj...', truth: 'znacznie gorętsza niż powierzchnia Słońca', hint: 'zimniejsza od płomienia świecy', source: 'Baza lokalna' },
+            { cat: 'Geografia', q: 'W Norwegii istnieje miejscowość „Å”, co znaczy...', truth: 'rzekę lub strumień', hint: 'koniec świata', source: 'Baza lokalna' },
+            { cat: 'Geografia', q: 'Najwyższy szczyt wyłącznie w Polsce to...', truth: 'Kozi Wierch', hint: 'Rysy', source: 'Baza lokalna' },
+            { cat: 'Geografia', q: 'Morze Martwe w rzeczywistości jest...', truth: 'słonym jeziorem', hint: 'zatoką oceanu', source: 'Baza lokalna' },
+            { cat: 'Kultura', q: 'Słowo „robot” pochodzi od czeskiego słowa oznaczającego...', truth: 'ciężką pracę (robota)', hint: 'szybką maszynę', source: 'Baza lokalna' },
+            { cat: 'Kultura', q: 'Pierwszy e-mail wysłano w...', truth: '1971 roku', hint: '1989 roku', source: 'Baza lokalna' },
+            { cat: 'Kultura', q: 'Skrzypce składają się zwykle z...', truth: 'około 70 elementów', hint: '12 elementów', source: 'Baza lokalna' },
+            { cat: 'Kosmos', q: 'Jeden dzień na Wenus trwa dłużej niż...', truth: 'jej rok wokół Słońca', hint: 'trzy doby na Ziemi', source: 'Baza lokalna' },
+            { cat: 'Kosmos', q: 'Na Marsie zachody Słońca mają odcień...', truth: 'niebieskawy', hint: 'intensywnie fioletowy', source: 'Baza lokalna' },
+            { cat: 'Kosmos', q: 'Ślady stóp na Księżycu mogą przetrwać...', truth: 'miliony lat (brak wiatru)', hint: 'kilka miesięcy', source: 'Baza lokalna' },
+            { cat: 'Jedzenie', q: 'Ketchup w najwcześniejszej formie w Azji był...', truth: 'sosem rybnym lub grzybowym bez pomidorów', hint: 'syropem z czarnego bzu', source: 'Baza lokalna' },
+            { cat: 'Jedzenie', q: 'Z botanicznego punktu widzenia jagodą jest...', truth: 'arbuz i banan', hint: 'truskawka i malina', source: 'Baza lokalna' },
+            { cat: 'Jedzenie', q: 'Biała czekolada nie zawiera...', truth: 'kakao w proszku (tylko tłuszcz kakaowy)', hint: 'cukru', source: 'Baza lokalna' },
+            { cat: 'Sport', q: 'Krążek hokejowy bywa mrożony, aby...', truth: 'mniej się odbijał na lodzie', hint: 'nie topił się od tarcia', source: 'Baza lokalna' },
+            { cat: 'Sport', q: 'Rzut rożny w piłce nożnej wymyślono, by...', truth: 'ograniczyć ciągłe wybijanie piłki za linię', hint: 'przyspieszyć wznowienie po faulu', source: 'Baza lokalna' },
+            { cat: 'Sport', q: 'Pierwotnie w tenisie ziemnym używano piłek...', truth: 'w kolorze białym lub czarnym', hint: 'pomarańczowych', source: 'Baza lokalna' },
+            { cat: 'Gry', q: 'Pierwotna nazwa Pac-Mana w Japonii brzmiała...', truth: 'Puck-Man', hint: 'Maze Chaser', source: 'Baza lokalna' },
+            { cat: 'Gry', q: 'Suma oczek na przeciwległych ścianach kostki to zawsze...', truth: '7', hint: '6', source: 'Baza lokalna' }
         ];
 
         let peer = null;
@@ -732,7 +751,7 @@
 
         function getCategorySummaryText(cats) {
             if (!cats || cats.length === 0 || cats.length === CATEGORIES.length) {
-                return 'Wybrano: wszystkie kategorie (w tym Historia, Przyroda, Nauka, Geografia, Kultura, Gry)';
+                return 'Wybrano: wszystkie kategorie (rotacja w talii)';
             }
             return `Wybrano (${cats.length}): ${cats.join(', ')}`;
         }
@@ -928,7 +947,7 @@
         }
 
         // ==========================================
-        // POBIERANIE PYTAŃ Z POLSKIEJ WIKIPEDII (PL)
+        // POBIERANIE PYTAŃ (ROTACJA KATEGORII + WIKIPEDIA PL + BAZA)
         // ==========================================
         function decodeHtmlEntities(str) {
             const txt = document.createElement('textarea');
@@ -943,27 +962,13 @@
                 .trim();
         }
 
-        function firstSentencePl(text, maxLen = 175) {
+        function firstSentencePl(text, maxLen = 125) {
             const clean = cleanPolishWikiText(text);
             if (!clean) return '';
             const match = clean.match(/^.+?[.!?](?=\s|$)/);
             const sentence = match ? match[0] : clean;
             if (sentence.length <= maxLen) return sentence;
             return sentence.slice(0, maxLen).replace(/\s+\S*$/, '') + '…';
-        }
-
-        function mapWikiCategoryToGameCategory(title, extract, description) {
-            const hay = `${title} ${description} ${extract}`.toLowerCase();
-            if (/kosmos|gwiazd|planet|galaktyk|księżyc|orbita|nasa|astronomi|teleskop/.test(hay)) return 'Kosmos';
-            if (/histori|król|cesarz|bitw|wojn|imperium|starożytn|wiek|dynasti|powstani/.test(hay)) return 'Historia';
-            if (/geografi|rzek|jezior|gór|wysp|państw|miasto|region|ocean|kontynent|prowincj/.test(hay)) return 'Geografia';
-            if (/gatunek|roślin|zwierzę|ptak|ryb|ssak|owad|drzew|las|ekologi|flora|fauna/.test(hay)) return 'Przyroda';
-            if (/pierwiastek|fizyk|chemi|biologi|matematyk|komputer|atom|cząsteczk|naukow/.test(hay)) return 'Nauka';
-            if (/film|serial|muzyk|książk|powieść|aktor|teatr|malarz|rzeźb|album|zespół/.test(hay)) return 'Kultura';
-            if (/kuchni|potraw|owoc|warzyw|przypraw|ser|zup|ciast|napój|wino/.test(hay)) return 'Jedzenie';
-            if (/piłk|olimpijsk|mistrzostw|klub sportowy|zawodnik|tenis|lekkoatletyk|siatkówk/.test(hay)) return 'Sport';
-            if (/gra komputerow|gra planszow|konsol|nintendo|rpg|strzelank/.test(hay)) return 'Gry';
-            return 'Kultura';
         }
 
         function fetchWithTimeout(url, ms = 4500) {
@@ -975,129 +980,90 @@
             }).finally(() => clearTimeout(timer));
         }
 
-        async function fetchSingleWikiSummary() {
-            const url = 'https://pl.wikipedia.org/api/rest_v1/page/random/summary';
-            const res = await fetchWithTimeout(url, 4500);
-            if (!res || !res.ok) throw new Error('Wiki HTTP ' + (res ? res.status : 'err'));
+        async function fetchWikiPromptForCategory(cat) {
+            const queries = WIKI_CATEGORY_QUERIES[cat] || ['ciekawostka'];
+            const q = queries[Math.floor(Math.random() * queries.length)];
+            const searchUrl =
+                `https://pl.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}` +
+                `&srnamespace=0&srlimit=10&format=json&origin=*`;
+
+            const res = await fetchWithTimeout(searchUrl, 4500);
+            if (!res || !res.ok) return null;
             const data = await res.json();
+            const hits = data?.query?.search || [];
+            if (!hits.length) return null;
 
-            if (!data || data.type === 'disambiguation') return null;
-            const title = cleanPolishWikiText(data.title);
-            const extract = cleanPolishWikiText(data.extract);
-            const description = cleanPolishWikiText(data.description);
+            const pick = hits[Math.floor(Math.random() * hits.length)];
+            const title = cleanPolishWikiText(pick.title);
+            if (!title || /lista|wykaz|ujednoznacznienie/i.test(title)) return null;
 
-            if (!title || !extract || extract.length < 55) return null;
-            if (/strona ujednoznaczniająca|wykaz |lista /i.test(title)) return null;
+            const sumUrl = `https://pl.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pick.title)}`;
+            const sumRes = await fetchWithTimeout(sumUrl, 4500);
+            if (!sumRes || !sumRes.ok) return null;
+            const sum = await sumRes.json();
 
-            const cat = mapWikiCategoryToGameCategory(title, extract, description);
-            const truth = firstSentencePl(extract, 165);
-            const shortDesc = description ? `${description} — ` : '';
-            const question = `Co według polskiej Wikipedii opisuje hasło „${title}”?`;
-            const hint = `${shortDesc}hasło encyklopedyczne z kategorii ${cat.toLowerCase()}.`.slice(0, 110);
+            const extract = cleanPolishWikiText(sum.extract || '');
+            if (extract.length < 40 || extract.length > 420) return null;
 
+            const truth = firstSentencePl(extract, 125);
             return {
                 cat,
-                q: question,
+                q: `Co kryje się pod hasłem „${title}”?`,
                 truth,
-                hint,
+                hint: `krótki fakt z kategorii ${cat.toLowerCase()}`,
                 source: 'Wikipedia PL'
             };
         }
 
-        async function fetchInternetQuestions(count) {
-            const needed = Math.min(MAX_ROUNDS, Math.max(1, count));
-            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
-            const attempts = Math.min(90, Math.max(16, needed * 3));
-            const collected = [];
-            const seenTitles = new Set();
-
-            const chunkSize = 6;
-            for (let i = 0; i < attempts && collected.length < needed; i += chunkSize) {
-                const batch = await Promise.all(
-                    Array.from({ length: chunkSize }, () => fetchSingleWikiSummary().catch(() => null))
-                );
-                for (const item of batch) {
-                    if (!item) continue;
-                    const key = item.q.toLowerCase();
-                    if (seenTitles.has(key) || usedPromptKeys.has(item.q)) continue;
-                    if (allowedCats.length < CATEGORIES.length && !allowedCats.includes(item.cat)) continue;
-                    seenTitles.add(key);
-                    collected.push(item);
-                    if (collected.length >= needed) break;
-                }
-            }
-
-            if (collected.length === 0) {
-                throw new Error('Brak haseł z polskiej Wikipedii');
-            }
-            return collected;
-        }
-
-        function getLocalDeck(totalRounds) {
-            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
-            const catFiltered = LOCAL_PROMPTS.filter(p => allowedCats.includes(p.cat));
-            const basePool = catFiltered.length > 0 ? catFiltered : LOCAL_PROMPTS;
-
-            const fresh = basePool.filter(p => !usedPromptKeys.has(p.q));
-            let pool = fresh.length >= totalRounds
-                ? [...fresh]
-                : [...fresh, ...basePool.filter(p => usedPromptKeys.has(p.q))];
-
-            if (pool.length === 0) pool = [...basePool];
-            pool.sort(() => Math.random() - 0.5);
-
-            const deck = [];
-            for (let i = 0; i < totalRounds; i++) {
-                const base = pool[i % pool.length];
-                const cycleSuffix = i >= pool.length ? ` (wariant ${Math.floor(i / pool.length) + 1})` : '';
-                deck.push({
-                    cat: base.cat,
-                    q: base.q,
-                    truth: base.truth + cycleSuffix,
-                    hint: base.hint,
-                    source: base.source || 'Baza lokalna'
-                });
-                usedPromptKeys.add(base.q);
-            }
-            return deck;
+        function pickLocalPromptForCategory(cat, localPools) {
+            const pool = localPools[cat] || LOCAL_PROMPTS;
+            const fresh = pool.filter(p => !usedPromptKeys.has(p.q));
+            const sourcePool = fresh.length ? fresh : pool;
+            const base = sourcePool[Math.floor(Math.random() * sourcePool.length)];
+            usedPromptKeys.add(base.q);
+            return { ...base };
         }
 
         async function buildRoundDeck(totalRounds, useInternet) {
             const count = clampRounds(totalRounds);
-            if (!useInternet || !navigator.onLine) {
-                return { deck: getLocalDeck(count), netUsed: 0 };
+            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
+
+            const localPools = {};
+            allowedCats.forEach(cat => {
+                const matches = LOCAL_PROMPTS.filter(p => p.cat === cat);
+                localPools[cat] = matches.length ? matches : LOCAL_PROMPTS;
+            });
+
+            // Rotacja kategorii w talii (nie dominuje jedna kategoria)
+            const categoryOrder = [];
+            for (let i = 0; i < count; i++) {
+                if (i % allowedCats.length === 0) {
+                    const shuffled = [...allowedCats].sort(() => Math.random() - 0.5);
+                    categoryOrder.push(...shuffled);
+                }
             }
+            const slots = categoryOrder.slice(0, count);
 
-            try {
-                const netPrompts = await fetchInternetQuestions(count);
-                const uniqueNet = [];
-                const seen = new Set();
+            let netUsed = 0;
+            const deck = [];
 
-                for (const item of netPrompts) {
-                    const key = item.q.toLowerCase();
-                    if (!seen.has(key) && !usedPromptKeys.has(item.q)) {
-                        seen.add(key);
-                        usedPromptKeys.add(item.q);
-                        uniqueNet.push(item);
+            for (let i = 0; i < slots.length; i++) {
+                const cat = slots[i];
+                const preferWiki = useInternet && navigator.onLine && (i % 3 === 0);
+
+                if (preferWiki) {
+                    const wikiItem = await fetchWikiPromptForCategory(cat).catch(() => null);
+                    if (wikiItem && !usedPromptKeys.has(wikiItem.q)) {
+                        usedPromptKeys.add(wikiItem.q);
+                        deck.push(wikiItem);
+                        netUsed += 1;
+                        continue;
                     }
                 }
-
-                const combined = [...uniqueNet];
-                if (combined.length < count) {
-                    const fallback = getLocalDeck(count - combined.length);
-                    combined.push(...fallback);
-                }
-
-                return {
-                    deck: combined.slice(0, count).sort(() => Math.random() - 0.5),
-                    netUsed: uniqueNet.length
-                };
-            } catch (e) {
-                return {
-                    deck: getLocalDeck(count),
-                    netUsed: 0
-                };
+                deck.push(pickLocalPromptForCategory(cat, localPools));
             }
+
+            return { deck, netUsed };
         }
 
         function renderAvatarPicker() {
@@ -1608,8 +1574,8 @@
             });
 
             const feedNote = netUsedCount > 0
-                ? `Pobrano ${netUsedCount} haseł z polskiej Wikipedii.`
-                : 'Użyto lokalnej bazy pytań po polsku.';
+                ? `Domieszano ${netUsedCount} krótkich haseł z polskiej Wikipedii.`
+                : 'Użyto lokalnej bazy pytań z rotacją kategorii.';
 
             return {
                 players,
@@ -1634,7 +1600,7 @@
 
             if (startBtn) {
                 startBtn.disabled = true;
-                startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pobieranie z Wikipedii PL...';
+                startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Przygotowywanie talii...';
             }
 
             const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
@@ -1750,10 +1716,10 @@
         };
 
         const SAMPLE_BLUFFS = [
-            'wprowadzono w XIX wieku ze względów czysto praktycznych',
-            'jest wynikiem przypadkowego odkrycia podczas eksperymentu',
-            'dotyczy wyłącznie wyznaczonych dni tygodnia w całym kraju',
-            'zostało uznane za oficjalny rekord na początku XX wieku'
+            'wprowadzono w XIX wieku ze względów praktycznych',
+            'wynik przypadkowego odkrycia podczas eksperymentu',
+            'dotyczy wyłącznie wyznaczonych dni w roku',
+            'uznano za rekord na początku XX wieku'
         ];
 
         window.fillSampleBluff = () => {
