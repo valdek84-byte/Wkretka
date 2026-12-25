@@ -271,10 +271,13 @@
                 </p>
             </div>
 
-            <div id="guest-controls" class="hidden text-center py-3.5 bg-slate-900/70 border border-slate-800 rounded-2xl">
-                <p class="text-sm text-slate-300 animate-pulse">
+            <div id="guest-controls" class="hidden text-center py-3.5 bg-slate-900/70 border border-slate-800 rounded-2xl space-y-2">
+                <p id="guest-wait-text" class="text-sm text-slate-300 animate-pulse">
                     <i class="fa-solid fa-hourglass-half mr-2 text-amber-400"></i>Czekamy, aż host rozpocznie grę...
                 </p>
+                <button type="button" id="promote-host-btn" onclick="promoteSelfToHost()" class="hidden px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition">
+                    <i class="fa-solid fa-crown mr-1"></i>Host rozłączony — przejmij pokój jako nowy host
+                </button>
             </div>
         </div>
     </section>
@@ -302,6 +305,18 @@
             <div class="bg-slate-950/90 border border-slate-800 rounded-2xl px-3 sm:px-4 py-2 text-center shrink-0">
                 <div class="text-[10px] uppercase tracking-wider text-slate-400">Etap</div>
                 <div id="phase-label" class="font-display font-bold text-xs sm:text-sm text-emerald-400 mt-0.5">Blefowanie</div>
+            </div>
+        </div>
+
+        <div id="host-lost-banner" class="hidden bg-amber-950/80 border border-amber-500/60 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+            <div class="text-xs text-amber-100">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1.5"></i>
+                <span id="host-lost-text">Utracono połączenie z hostem.</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="promoteSelfToHost()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl transition">
+                    Przejmij pokój jako nowy host
+                </button>
             </div>
         </div>
 
@@ -515,8 +530,9 @@
         const MAX_ROUNDS = 50;
         const SETTINGS_STORAGE_KEY = 'wkretka_settings_v2';
         const SESSION_STORAGE_KEY = 'wkretka_session_v2';
-        const DISCONNECT_GRACE_MS = 45000; // 45s na powrót po zmianie aplikacji
+        const DISCONNECT_GRACE_MS = 45000;
         const HEARTBEAT_INTERVAL_MS = 8000;
+        const MAX_RECONNECT_ATTEMPTS = 6;
 
         const PEER_BROKERS = [
             { label: 'PeerJS Cloud (domyślny)', opts: {} },
@@ -527,6 +543,8 @@
         let createRoomTimer = null;
         let heartbeatTimer = null;
         let reconnectInProgress = false;
+        let reconnectAttempts = 0;
+        let hostRecovering = false;
 
         function buildPeerConfig() {
             return {
@@ -537,8 +555,6 @@
                         { urls: 'stun:stun.l.google.com:19302' },
                         { urls: 'stun:stun1.l.google.com:19302' },
                         { urls: 'stun:stun2.l.google.com:19302' }
-                        // Opcjonalny serwer TURN dla restrykcyjnych sieci LTE/5G / NAT:
-                        // { urls: 'turn:TWOJ_TURN:3478?transport=udp', username: 'LOGIN', credential: 'HASLO' }
                     ]
                 }
             };
@@ -564,9 +580,7 @@
             { id: 'Gry', label: 'Gry', icon: '🎮' }
         ];
 
-        // Zróżnicowana baza naturalnych pytań (głównie Polska i Europa)
         const LOCAL_PROMPTS = [
-            // HISTORIA (Polska & Europa)
             { cat: 'Historia', region: 'Polska', q: 'Pierwsza polska moneta, denar, została wybita za panowania...', truth: 'Mieszka I lub Bolesława Chrobrego (X–XI w.)', hint: 'Kazimierza Wielkiego' },
             { cat: 'Historia', region: 'Europa', q: 'Pierwszy banknot w Europie wydrukowano w...', truth: 'Szwecji w XVII wieku', hint: 'Wenecji w XIII wieku' },
             { cat: 'Historia', region: 'Polska', q: 'Słynny krakowski hejnał mariacki urywa się nagle, ponieważ według legendy...', truth: 'trębacza trafiła strzała w szyję podczas najazdu', hint: 'trąbka pękła od mrozu' },
@@ -575,7 +589,6 @@
             { cat: 'Historia', region: 'Europa', q: 'Przez ponad 100 lat wieża Eiffla w Paryżu miała być rozebrana po...', truth: '20 latach od wystawy światowej w 1889 roku', hint: 'zakończeniu I wojny światowej' },
             { cat: 'Historia', region: 'Polska', q: 'Kopalnia Soli w Wieliczce działała nieprzerwanie od...', truth: 'XIII wieku (ponad 700 lat)', hint: 'XVI wieku' },
 
-            // GEOGRAFIA (Polska & Europa)
             { cat: 'Geografia', region: 'Polska', q: 'Najwyższy szczyt położony w całości w Polsce to...', truth: 'Kozi Wierch (2291 m n.p.m.)', hint: 'Rysy' },
             { cat: 'Geografia', region: 'Polska', q: 'Najdłuższa rzeka Polski, Wisła, ma swoje źródła w...', truth: 'Beskidzie Śląskim (Barania Góra)', hint: 'Tatrach Wysokich' },
             { cat: 'Geografia', region: 'Polska', q: 'Jedyną pustynią w Polsce (i jedną z największych w Europie) jest...', truth: 'Pustynia Błędowska', hint: 'Pustynia Słowińska' },
@@ -585,7 +598,6 @@
             { cat: 'Geografia', region: 'Europa', q: 'Najkrótsza rzeka w Europie (Republik w Słowenii / Ombla w Chorwacji) ma długość...', truth: 'około 30 metrów (Ombla pod Dubrownikiem)', hint: '3 kilometry' },
             { cat: 'Geografia', region: 'Europa', q: 'W którym kraju Europy można oficjalnie chodzić pieszo z jednego miasta do drugiego przez 30 sekund, bo ma ono 0,44 km²?', truth: 'Watykan', hint: 'Monako' },
 
-            // PRZYRODA (Polska & Europa)
             { cat: 'Przyroda', region: 'Polska', q: 'Największym ssakiem lądowym żyjącym na wolności w Polsce (i Europie) jest...', truth: 'żubr', hint: 'łoś' },
             { cat: 'Przyroda', region: 'Polska', q: 'Puszcza Białowieska jest jednym z ostatnich w Europie fragmentów...', truth: 'pierwotnego lasu nizinnego', hint: 'lasu iglastego typu tajgi' },
             { cat: 'Przyroda', region: 'Europa', q: 'Dzięcioł nie dostaje wstrząsu mózgu podczas stukania w drzewo, bo...', truth: 'ma specjalną gąbczastą kość i amortyzujący język owinięty wokół czaszki', hint: 'zamyka powieki i nie oddycha' },
@@ -593,34 +605,29 @@
             { cat: 'Przyroda', region: 'Europa', q: 'Flamingi (spotykane np. we francuskim Camargue) są różowe przez...', truth: 'barwniki z pożywienia (krewetek i glonów)', hint: 'promieniowanie UV' },
             { cat: 'Przyroda', region: 'Polska', q: 'Jedyny jadowity wąż występujący naturalnie w Polsce to...', truth: 'żmija zygzakowata', hint: 'gniewosz plamisty' },
 
-            // NAUKA (Polska & Europa)
             { cat: 'Nauka', region: 'Polska', q: 'Maria Skłodowska-Curie nazwała jeden z odkrytych przez siebie pierwiastków „polon” na cześć...', truth: 'Polski (której wówczas nie było na mapie Europy)', hint: 'swojej siostry' },
             { cat: 'Nauka', region: 'Polska', q: 'Ignacy Łukasiewicz, twórca lampy naftowej, pochodził z...', truth: 'Polski (Zaduszniki / Jasło / Lwów)', hint: 'Węgier' },
             { cat: 'Nauka', region: 'Europa', q: 'Miód pszczeli zamknięty szczelnie w słoiku...', truth: 'praktycznie się nie psuje nawet przez tysiąclecia', hint: 'krystalizuje się na stałe po 30 dniach' },
             { cat: 'Nauka', region: 'Europa', q: 'Woda wrze w temperaturze niższej niż 100°C...', truth: 'wysoko w górach, np. w Alpach czy Tatrach', hint: 'w miedzianych garnkach' },
             { cat: 'Nauka', region: 'Europa', q: 'Piorun jest zazwyczaj...', truth: 'kilka razy gorętszy niż powierzchnia Słońca', hint: 'zimniejszy od płomienia świecy' },
 
-            // KULTURA (Polska & Europa)
             { cat: 'Kultura', region: 'Europa', q: 'Słowo „robot” wymyślono w Czechach i pochodzi od słowa oznaczającego...', truth: 'ciężką pracę przymusową (robota)', hint: 'szybką maszynę' },
             { cat: 'Kultura', region: 'Polska', q: 'Polski pisarz, którego „Wiedźmin” stał się światowym fenomenem, to...', truth: 'Andrzej Sapkowski', hint: 'Stanisław Lem' },
             { cat: 'Kultura', region: 'Europa', q: 'Skrzypce składają się zazwyczaj z...', truth: 'około 70 drewnianych elementów', hint: '12 elementów' },
             { cat: 'Kultura', region: 'Polska', q: 'Najsłynniejszy polski okręt muzeum zacumowany w Gdyni to...', truth: 'ORP Błyskawica', hint: 'ORP Orzeł' },
             { cat: 'Kultura', region: 'Europa', q: 'W języku fińskim słowo „kalsarikännit” oznacza...', truth: 'picie wina lub piwa w domu w samej bieliźnie bez planu wyjścia', hint: 'kąpiel w zimnym jeziorze po saunie' },
 
-            // JEDZENIE (Polska & Europa)
             { cat: 'Jedzenie', region: 'Polska', q: 'Tradycyjne polskie „pierogi ruskie” nie pochodzą z Rosji, tylko z...', truth: 'Rusi Czerwonej (dawnych Kresów / Galicji)', hint: 'okolicy Krakowa z XX wieku' },
             { cat: 'Jedzenie', region: 'Polska', q: 'Rogal świętomarciński z Poznania zawiera tradycyjnie nadzienie z...', truth: 'białego maku', hint: 'słodkiej fasoli' },
             { cat: 'Jedzenie', region: 'Europa', q: 'Biała czekolada tak naprawdę nie zawiera...', truth: 'proszku kakaowego (jedynie masło kakaowe)', hint: 'cukru' },
             { cat: 'Jedzenie', region: 'Europa', q: 'Croissant (rogalik maślany) według tradycji powstał najpierw w...', truth: 'Austrii (Wiedeń), a dopiero potem trafił do Francji', hint: 'Włoszech (Mediolan)' },
             { cat: 'Jedzenie', region: 'Polska', q: 'Oscypek to tradycyjny wędzony ser produkowany głównie z mleka...', truth: 'owczego (ew. z domieszką krowiego)', hint: 'koziego' },
 
-            // SPORT (Polska & Europa)
             { cat: 'Sport', region: 'Polska', q: 'Polski skoczek narciarski, który zdobył 4 Kryształowe Kule Pucharu Świata, to...', truth: 'Adam Małysz', hint: 'Kamil Stoch' },
             { cat: 'Sport', region: 'Europa', q: 'Rzut rożny w piłce nożnej (wynaleziony w Anglii) wprowadzono, aby...', truth: 'ograniczyć ciągłe wybijanie piłki za linię końcową', hint: 'przyspieszyć grę po faulu' },
             { cat: 'Sport', region: 'Europa', q: 'Pierwotnie w tenisie ziemnym (np. na Wimbledonie) używano piłek w kolorze...', truth: 'białym lub czarnym', hint: 'pomarańczowym' },
             { cat: 'Sport', region: 'Europa', q: 'Krążek hokejowy przed meczem bywa mrożony, aby...', truth: 'mniej się odbijał na lodzie', hint: 'nie topił się od tarcia łyżew' },
 
-            // GRY (Polska & Europa)
             { cat: 'Gry', region: 'Polska', q: 'Polskie studio CD Projekt RED stworzyło światowej sławy serię gier...', truth: 'Wiedźmin oraz Cyberpunk 2077', hint: 'Dying Light' },
             { cat: 'Gry', region: 'Europa', q: 'Gra planszowa „Osadnicy z Catanu” (Catan) powstała w...', truth: 'Niemczech', hint: 'Stanach Zjednoczonych' },
             { cat: 'Gry', region: 'Europa', q: 'Suma oczek na przeciwległych ścianach standardowej kostki do gry to zawsze...', truth: '7', hint: '6' },
@@ -634,12 +641,15 @@
         let isHost = false;
         let roomCode = null;
         let hostConn = null;
-        let clientConns = {}; // peerId -> conn
-        let lobbyPlayers = []; // { peerId, token, name, avatarId, disconnected, disconnectTimer }
+        let clientConns = {};
+        let lobbyPlayers = [];
         let selectedAvatar = 'fox';
         let selectedCategories = CATEGORIES.map(c => c.id);
         let rememberName = true;
         let gameState = null;
+        let lastGameState = null;
+        let pendingHostPlayers = null;
+        let pendingHostGameState = null;
         let soundOn = true;
         let usedPromptKeys = new Set();
         let modalTempCategories = [];
@@ -685,7 +695,6 @@
                 const raw = localStorage.getItem(SESSION_STORAGE_KEY);
                 if (!raw) return null;
                 const data = JSON.parse(raw);
-                // Ważność sesji: 4 godziny
                 if (!data?.roomCode || (Date.now() - (data.ts || 0)) > 4 * 60 * 60 * 1000) return null;
                 return data;
             } catch (e) {
@@ -1015,9 +1024,6 @@
             }
         }
 
-        // ==========================================
-        // BUDOWANIE TALII PYTAŃ (ROTACJA KATEGORII)
-        // ==========================================
         function pickLocalPromptForCategory(cat, localPools) {
             const pool = localPools[cat] || LOCAL_PROMPTS;
             const fresh = pool.filter(p => !usedPromptKeys.has(p.q));
@@ -1037,7 +1043,6 @@
                 localPools[cat] = matches.length ? matches : LOCAL_PROMPTS;
             });
 
-            // Rotacja kategorii w talii (nie dominuje jedna kategoria)
             const categoryOrder = [];
             for (let i = 0; i < count; i++) {
                 if (i % allowedCats.length === 0) {
@@ -1046,9 +1051,7 @@
                 }
             }
             const slots = categoryOrder.slice(0, count);
-
-            const deck = slots.map(cat => pickLocalPromptForCategory(cat, localPools));
-            return deck;
+            return slots.map(cat => pickLocalPromptForCategory(cat, localPools));
         }
 
         function renderAvatarPicker() {
@@ -1170,6 +1173,110 @@
             }
         }
 
+        function setHostLostUi(lost, msg = '') {
+            const banner = document.getElementById('host-lost-banner');
+            const text = document.getElementById('host-lost-text');
+            const promoteBtn = document.getElementById('promote-host-btn');
+            const guestWaitText = document.getElementById('guest-wait-text');
+
+            if (banner) banner.classList.toggle('hidden', !lost);
+            if (text && msg) text.textContent = msg;
+            if (promoteBtn) promoteBtn.classList.toggle('hidden', !lost);
+            if (guestWaitText && lost) {
+                guestWaitText.classList.remove('animate-pulse');
+                guestWaitText.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-2 text-amber-400"></i>${escapeHtml(msg || 'Host rozłączony.')}`;
+            }
+        }
+
+        // Ochrona i odzyskiwanie połączenia założyciela pokoju (hosta)
+        async function recoverHostIfNeeded() {
+            if (!isHost || !roomCode || hostRecovering) return;
+            hostRecovering = true;
+            try {
+                if (peer && !peer.destroyed && peer.disconnected) {
+                    try {
+                        peer.reconnect();
+                        setNetStatus('connecting', `Wznawiam hosta ${roomCode}...`, 'Ponowne łączenie z brokerem PeerJS', false);
+                        return;
+                    } catch (e) {}
+                }
+                if (!peer || peer.destroyed) {
+                    const hostPeerId = PEER_PREFIX + roomCode;
+                    const hp = new Peer(hostPeerId, buildPeerConfig());
+                    peer = hp;
+                    setNetStatus('connecting', `Odtwarzam pokój ${roomCode}...`, 'Rejestracja kodu hosta', false);
+
+                    hp.on('open', (id) => {
+                        myPeerId = id;
+                        peerReady = true;
+                        startHeartbeat();
+                        setNetStatus('ready', `Host pokoju ${roomCode}`, 'Przywrócono pokój', false);
+                        showToast('Przywrócono połączenie hosta!');
+                    });
+                    hp.on('disconnected', () => {
+                        if (hp && !hp.destroyed) {
+                            try { hp.reconnect(); } catch (e) {}
+                        }
+                    });
+                    hp.on('connection', (conn) => handleIncomingClient(conn));
+                    hp.on('error', () => {
+                        setNetStatus('error', 'Kod zajęty / brak hosta', 'Utwórz nowy pokój lub poczekaj', true);
+                    });
+                }
+            } finally {
+                setTimeout(() => { hostRecovering = false; }, 2000);
+            }
+        }
+
+        // Awaryjne przejęcie pokoju przez gracza, gdy host zniknie na stałe
+        window.promoteSelfToHost = () => {
+            if (isHost) return;
+            ensureAudio();
+
+            const baseGame = gameState || lastGameState;
+            const name = (document.getElementById('player-name-input')?.value || 'Nowy Host').trim().substring(0, 16) || 'Nowy Host';
+
+            if (baseGame && Array.isArray(baseGame.players)) {
+                pendingHostPlayers = baseGame.players.map(p => ({
+                    peerId: p.token === myPlayerToken ? 'PENDING' : p.peerId,
+                    token: p.token,
+                    name: p.name,
+                    avatarId: AVATARS.find(a => a.icon === p.icon)?.id || 'fox',
+                    score: p.score || 0,
+                    disconnected: p.token !== myPlayerToken
+                }));
+                pendingHostGameState = {
+                    ...baseGame,
+                    feed: ['⚡ Poprzedni host rozłączony — przejęto prowadzenie pokoju.', ...(baseGame.feed || [])]
+                };
+            } else if (lobbyPlayers.length > 0) {
+                pendingHostPlayers = lobbyPlayers.map(p => ({
+                    peerId: p.token === myPlayerToken ? 'PENDING' : p.peerId,
+                    token: p.token,
+                    name: p.name,
+                    avatarId: p.avatarId || 'fox',
+                    score: 0,
+                    disconnected: p.token !== myPlayerToken
+                }));
+                pendingHostGameState = null;
+            } else {
+                pendingHostPlayers = [{
+                    peerId: 'PENDING',
+                    token: myPlayerToken,
+                    name,
+                    avatarId: selectedAvatar,
+                    score: 0,
+                    disconnected: false
+                }];
+                pendingHostGameState = null;
+            }
+
+            setHostLostUi(false);
+            reconnectInProgress = false;
+            reconnectAttempts = 0;
+            window.createRoom();
+        };
+
         window.initPeerConnection = (forceNextBroker = false) => {
             clearTimeout(peerConnectTimer);
             cleanupPeer();
@@ -1256,7 +1363,7 @@
             ensureAudio();
             showLobbyError(null);
             const nameInput = document.getElementById('player-name-input');
-            const name = (nameInput ? nameInput.value : '').trim();
+            const name = (nameInput ? nameInput.value : '').trim() || (pendingHostPlayers ? 'Nowy Host' : '');
             if (!name) {
                 showLobbyError('Wpisz swoje imię przed utworzeniem pokoju!');
                 return;
@@ -1298,19 +1405,50 @@
                     peerReady = true;
                     roomCode = code;
                     isHost = true;
+                    reconnectAttempts = 0;
+                    setHostLostUi(false);
                     saveActiveSession(code, 'host');
-                    lobbyPlayers = [{
-                        peerId: id,
-                        token: myPlayerToken,
-                        name: name.substring(0, 16),
-                        avatarId: selectedAvatar,
-                        disconnected: false
-                    }];
+
+                    if (pendingHostPlayers && pendingHostPlayers.length > 0) {
+                        lobbyPlayers = pendingHostPlayers.map(p => ({
+                            ...p,
+                            peerId: p.token === myPlayerToken ? id : p.peerId,
+                            disconnected: p.token !== myPlayerToken
+                        }));
+                        if (pendingHostGameState) {
+                            gameState = {
+                                ...pendingHostGameState,
+                                players: pendingHostGameState.players.map(p => ({
+                                    ...p,
+                                    peerId: p.token === myPlayerToken ? id : p.peerId,
+                                    disconnected: p.token !== myPlayerToken
+                                }))
+                            };
+                        }
+                        pendingHostPlayers = null;
+                        pendingHostGameState = null;
+                    } else {
+                        lobbyPlayers = [{
+                            peerId: id,
+                            token: myPlayerToken,
+                            name: name.substring(0, 16),
+                            avatarId: selectedAvatar,
+                            disconnected: false
+                        }];
+                    }
+
                     setNetStatus('ready', `Host pokoju ${code}`, `Pokój ${code} aktywny`, false);
                     resetLobbyButtons();
                     startHeartbeat();
-                    showWaitingScreen();
-                    renderWaitingList();
+
+                    if (gameState) {
+                        showGameScreen();
+                        syncState();
+                        showToast(`Przejęto pokój! Nowy kod: ${code}`);
+                    } else {
+                        showWaitingScreen();
+                        renderWaitingList();
+                    }
                     beep(784, 0.12);
                 });
 
@@ -1357,7 +1495,6 @@
                     const token = msg.token || conn.peer;
                     const cleanName = (msg.name || 'Gracz').trim().substring(0, 16) || 'Gracz';
 
-                    // Sprawdź czy gracz wraca do aktywnej gry
                     if (gameState !== null) {
                         const existing = gameState.players.find(p => p.token === token || p.name.toLowerCase() === cleanName.toLowerCase());
                         if (existing) {
@@ -1370,7 +1507,6 @@
                             existing.disconnected = false;
                             clientConns[conn.peer] = conn;
 
-                            // Przepnij oddane odpowiedzi i głosy pod nowe peerId
                             if (oldPeerId && oldPeerId !== conn.peer) {
                                 if (gameState.submissions[oldPeerId]) {
                                     gameState.submissions[conn.peer] = gameState.submissions[oldPeerId];
@@ -1401,7 +1537,6 @@
                         return;
                     }
 
-                    // Sprawdź powrót do poczekalni
                     const existingLobby = lobbyPlayers.find(p => p.token === token);
                     if (existingLobby) {
                         if (existingLobby.disconnectTimer) {
@@ -1469,7 +1604,6 @@
                         gone.disconnected = true;
                         renderWaitingList();
                         broadcastLobby();
-                        // Bufor 45s przed usunięciem z poczekalni
                         gone.disconnectTimer = setTimeout(() => {
                             if (gone.disconnected && gameState === null) {
                                 lobbyPlayers = lobbyPlayers.filter(p => p.token !== gone.token);
@@ -1550,7 +1684,12 @@
                 const timer = setTimeout(() => {
                     if (!roomCode || reconnectInProgress) {
                         reconnectInProgress = false;
-                        showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
+                        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                            setHostLostUi(true, `Host pokoju ${code} nie odpowiada. Możesz przejąć pokój lub wrócić do lobby.`);
+                            setNetStatus('error', 'Brak hosta', 'Możesz przejąć pokój jako nowy host', true);
+                        } else {
+                            showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
+                        }
                         resetLobbyButtons();
                         try { conn.close(); } catch (e) {}
                     }
@@ -1558,6 +1697,8 @@
 
                 conn.on('open', () => {
                     reconnectInProgress = false;
+                    reconnectAttempts = 0;
+                    setHostLostUi(false);
                     conn.send({
                         type: isRejoin ? 'REJOIN_ROOM' : 'JOIN_ROOM',
                         token: myPlayerToken,
@@ -1579,6 +1720,8 @@
                     } else if (msg.type === 'LOBBY_SYNC') {
                         clearTimeout(timer);
                         reconnectInProgress = false;
+                        reconnectAttempts = 0;
+                        setHostLostUi(false);
                         roomCode = msg.roomCode;
                         isHost = false;
                         saveActiveSession(roomCode, 'guest');
@@ -1595,7 +1738,10 @@
                     } else if (msg.type === 'GAME_SYNC') {
                         clearTimeout(timer);
                         reconnectInProgress = false;
+                        reconnectAttempts = 0;
+                        setHostLostUi(false);
                         gameState = msg.gameState;
+                        lastGameState = sanitizeGameState(msg.gameState);
                         const me = gameState?.players?.find(p => p.token === myPlayerToken);
                         if (me) myPeerId = me.peerId;
                         showGameScreen();
@@ -1614,7 +1760,11 @@
                 conn.on('error', () => {
                     clearTimeout(timer);
                     reconnectInProgress = false;
-                    showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
+                    if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                        setHostLostUi(true, `Nie udało się połączyć z hostem pokoju ${code}.`);
+                    } else {
+                        showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
+                    }
                     resetLobbyButtons();
                 });
             };
@@ -1637,7 +1787,13 @@
 
         function scheduleAutoReconnect() {
             if (!roomCode || isHost || reconnectInProgress || document.hidden) return;
+            if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                setHostLostUi(true, 'Host rozłączony — limit prób ponownego łączenia wyczerpany.');
+                setNetStatus('error', 'Host rozłączony', 'Przejmij pokój jako nowy host lub wróć do lobby', true);
+                return;
+            }
             reconnectInProgress = true;
+            reconnectAttempts += 1;
             setTimeout(() => {
                 if (roomCode && !isHost && (!hostConn || !hostConn.open)) {
                     const input = document.getElementById('join-code-input');
@@ -1652,32 +1808,46 @@
             }, 1500);
         }
 
-        // Automatyczny powrót po zmianie aplikacji na telefonie
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden && roomCode) {
-                if (peer && peer.disconnected && !peer.destroyed) {
-                    try { peer.reconnect(); } catch (e) {}
-                }
-                if (!isHost && (!hostConn || !hostConn.open)) {
-                    scheduleAutoReconnect();
+                if (isHost) {
+                    recoverHostIfNeeded();
+                } else {
+                    if (peer && peer.disconnected && !peer.destroyed) {
+                        try { peer.reconnect(); } catch (e) {}
+                    }
+                    if (!hostConn || !hostConn.open) {
+                        reconnectAttempts = 0;
+                        scheduleAutoReconnect();
+                    }
                 }
             }
         });
 
         window.addEventListener('pageshow', (e) => {
             if (e.persisted && roomCode) {
-                if (peer && peer.disconnected && !peer.destroyed) {
-                    try { peer.reconnect(); } catch (e) {}
-                }
-                if (!isHost && (!hostConn || !hostConn.open)) {
-                    scheduleAutoReconnect();
+                if (isHost) {
+                    recoverHostIfNeeded();
+                } else {
+                    if (peer && peer.disconnected && !peer.destroyed) {
+                        try { peer.reconnect(); } catch (e) {}
+                    }
+                    if (!hostConn || !hostConn.open) {
+                        reconnectAttempts = 0;
+                        scheduleAutoReconnect();
+                    }
                 }
             }
         });
 
         window.addEventListener('online', () => {
-            if (roomCode && !isHost && (!hostConn || !hostConn.open)) {
-                scheduleAutoReconnect();
+            if (roomCode) {
+                if (isHost) {
+                    recoverHostIfNeeded();
+                } else if (!hostConn || !hostConn.open) {
+                    reconnectAttempts = 0;
+                    scheduleAutoReconnect();
+                }
             }
         });
 
@@ -1736,8 +1906,8 @@
                     name: p.name,
                     icon: av.icon,
                     color: av.color,
-                    score: 0,
-                    disconnected: false
+                    score: p.score || 0,
+                    disconnected: Boolean(p.disconnected)
                 };
             });
 
@@ -1924,7 +2094,8 @@
 
         function syncState() {
             if (isHost) {
-                broadcast({ type: 'GAME_SYNC', gameState: sanitizeGameState(gameState) });
+                lastGameState = sanitizeGameState(gameState);
+                broadcast({ type: 'GAME_SYNC', gameState: lastGameState });
             }
             renderGame();
         }
@@ -2140,8 +2311,13 @@
             roomCode = null;
             isHost = false;
             gameState = null;
+            lastGameState = null;
+            pendingHostPlayers = null;
+            pendingHostGameState = null;
             lobbyPlayers = [];
             reconnectInProgress = false;
+            reconnectAttempts = 0;
+            setHostLostUi(false);
             document.getElementById('header-room-pill').classList.add('hidden');
             document.getElementById('leave-btn').classList.add('hidden');
             switchScreen('screen-lobby');
