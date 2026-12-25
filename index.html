@@ -84,11 +84,11 @@
         <div class="max-w-xl w-full glass-card rounded-3xl shadow-2xl overflow-hidden">
             <div class="bg-gradient-to-r from-fuchsia-700 via-purple-700 to-indigo-800 p-5 sm:p-6 text-center">
                 <span class="inline-block text-[11px] uppercase tracking-widest font-bold bg-black/25 text-fuchsia-100 px-3 py-1 rounded-full mb-2">
-                    Gra towarzyska • 2–6 graczy • Do 50 rund
+                    Gra towarzyska • 2–6 graczy • Polska i Europa
                 </span>
                 <h2 class="font-display text-3xl font-bold text-white">Wkrętka</h2>
                 <p class="text-fuchsia-100/90 text-xs sm:text-sm mt-1">
-                    Lekkie pytania z rotacją kategorii (historia, przyroda, nauka, kosmos, jedzenie, sport, gry i polska geografia) — wymyśl blef i wskaż prawdę!
+                    Zróżnicowane ciekawostki o Polsce i Europie — wymyśl wiarygodny blef i wskaż prawdę!
                 </p>
             </div>
 
@@ -101,6 +101,17 @@
                     </div>
                     <button type="button" id="diag-retry-btn" onclick="initPeerConnection(true)" class="hidden shrink-0 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg font-semibold border border-slate-700">
                         Odśwież
+                    </button>
+                </div>
+
+                <!-- Baner powrotu do pokoju -->
+                <div id="rejoin-banner" class="hidden bg-indigo-950/80 border border-indigo-500/60 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-indigo-200">Masz zapisany pokój: <span id="rejoin-code-label" class="font-mono text-amber-300 tracking-widest">----</span></div>
+                        <div class="text-[11px] text-indigo-300/90 truncate">Możesz wrócić jednym kliknięciem po zmianie aplikacji.</div>
+                    </div>
+                    <button type="button" onclick="quickRejoin()" class="shrink-0 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition">
+                        Wróć
                     </button>
                 </div>
 
@@ -170,28 +181,11 @@
                         </div>
                     </div>
 
-                    <!-- Pytania z polskiej Wikipedii (tematyczne) -->
-                    <div class="pt-1">
-                        <label class="flex items-center justify-between gap-3 bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-3 cursor-pointer">
-                            <div class="pr-2">
-                                <div class="text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
-                                    <i class="fa-brands fa-wikipedia-w text-cyan-400"></i>
-                                    Domieszaj krótkie hasła z polskiej Wikipedii
-                                </div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">
-                                    Szuka krótkich haseł pod wybrane kategorie (w tym polską geografię) i miesza je z lekką bazą lokalną.
-                                </div>
-                            </div>
-                            <input id="external-prompts-toggle" type="checkbox" checked class="w-5 h-5 accent-fuchsia-500 rounded shrink-0">
-                        </label>
-                    </div>
-
-                    <!-- Szybki przycisk otwarcia ustawień i zapisu -->
                     <div class="flex items-center justify-between gap-2 pt-1">
                         <button type="button" onclick="openSettingsModal()"
                             class="w-full min-h-[42px] px-3.5 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-700/80 text-cyan-300 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2">
                             <i class="fa-solid fa-sliders"></i>
-                            Ustawienia zapisu (imię, kategorie, rundy, źródło)
+                            Ustawienia zapisu (imię, kategorie, rundy, dźwięk)
                         </button>
                     </div>
                 </div>
@@ -252,7 +246,7 @@
                     <span>•</span>
                     <span id="waiting-rounds-info" class="text-amber-300 font-semibold">6 rund</span>
                     <span>•</span>
-                    <span id="waiting-net-prompts-info" class="text-cyan-300 font-semibold">Wikipedia PL: WŁ.</span>
+                    <span class="text-cyan-300 font-semibold">Baza PL & Europa</span>
                 </div>
                 <div id="waiting-categories-info" class="text-[11px] text-slate-400">
                     Kategorie: wszystkie
@@ -296,8 +290,8 @@
                     <span id="category-badge" class="text-xs font-semibold bg-slate-800 text-amber-300 px-2.5 py-0.5 rounded-full">
                         Kategoria
                     </span>
-                    <span id="source-badge" class="text-[11px] font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-700/50 px-2 py-0.5 rounded-full">
-                        Baza
+                    <span id="region-badge" class="text-[11px] font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-700/50 px-2 py-0.5 rounded-full">
+                        Polska
                     </span>
                 </div>
                 <h2 id="prompt-text" class="font-display text-lg sm:text-2xl font-bold text-white mt-2 leading-snug">
@@ -463,9 +457,6 @@
                         </div>
                     </div>
                     <div id="settings-categories-grid" class="grid grid-cols-2 gap-2"></div>
-                    <p class="text-[11px] text-slate-400">
-                        Jeśli odznaczysz wszystkie, gra automatycznie użyje pełnego zestawu.
-                    </p>
                 </div>
 
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
@@ -476,11 +467,6 @@
                         <input id="settings-rounds-input" type="number" min="1" max="50" value="6" inputmode="numeric"
                             class="w-20 bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-2.5 py-1.5 text-center font-mono font-bold text-sm text-amber-300 focus:outline-none">
                     </div>
-
-                    <label class="flex items-center justify-between gap-3 cursor-pointer">
-                        <span class="text-xs text-slate-300">Domieszaj krótkie hasła z polskiej Wikipedii</span>
-                        <input id="settings-external-prompts" type="checkbox" checked class="w-4 h-4 accent-fuchsia-500 rounded">
-                    </label>
 
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
                         <span class="text-xs text-slate-300">Efekty dźwiękowe</span>
@@ -509,7 +495,7 @@
                 <button type="button" onclick="closeLeaveConfirm()" class="min-h-[42px] px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold">
                     Anuluj
                 </button>
-                <button type="button" onclick="resetToLobby()" class="min-h-[42px] px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold">
+                <button type="button" onclick="confirmLeaveRoom()" class="min-h-[42px] px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold">
                     Wyjdź
                 </button>
             </div>
@@ -523,11 +509,14 @@
 
     <script>
         // ==========================================
-        // KONFIGURACJA PEERJS (WEBRTC P2P + FALLBACK)
+        // KONFIGURACJA PEERJS (WEBRTC P2P + REJOIN)
         // ==========================================
-        const PEER_PREFIX = 'wkretka-pl-v1-';
+        const PEER_PREFIX = 'wkretka-pl-v2-';
         const MAX_ROUNDS = 50;
-        const SETTINGS_STORAGE_KEY = 'wkretka_settings_v1';
+        const SETTINGS_STORAGE_KEY = 'wkretka_settings_v2';
+        const SESSION_STORAGE_KEY = 'wkretka_session_v2';
+        const DISCONNECT_GRACE_MS = 45000; // 45s na powrót po zmianie aplikacji
+        const HEARTBEAT_INTERVAL_MS = 8000;
 
         const PEER_BROKERS = [
             { label: 'PeerJS Cloud (domyślny)', opts: {} },
@@ -536,6 +525,8 @@
         let brokerIndex = 0;
         let peerConnectTimer = null;
         let createRoomTimer = null;
+        let heartbeatTimer = null;
+        let reconnectInProgress = false;
 
         function buildPeerConfig() {
             return {
@@ -564,67 +555,87 @@
 
         const CATEGORIES = [
             { id: 'Historia', label: 'Historia', icon: '🏛️' },
+            { id: 'Geografia', label: 'Geografia', icon: '🗺️' },
             { id: 'Przyroda', label: 'Przyroda', icon: '🌿' },
             { id: 'Nauka', label: 'Nauka', icon: '🔬' },
-            { id: 'Geografia', label: 'Geografia', icon: '🗺️' },
             { id: 'Kultura', label: 'Kultura', icon: '🎭' },
-            { id: 'Kosmos', label: 'Kosmos', icon: '🚀' },
             { id: 'Jedzenie', label: 'Jedzenie', icon: '🍜' },
             { id: 'Sport', label: 'Sport', icon: '🏅' },
             { id: 'Gry', label: 'Gry', icon: '🎮' }
         ];
 
-        const WIKI_CATEGORY_QUERIES = {
-            Historia: ['wynalazek', 'król Polski', 'odkrycie', 'moneta', 'zegar'],
-            Przyroda: ['ssaki', 'ptaki', 'owady', 'drzewa', 'rafy koralowe'],
-            Nauka: ['elektryczność', 'dźwięk', 'optika', 'pierwiastek chemiczny', 'magnes'],
-            Geografia: ['Polska park narodowy', 'Bałtyk', 'Tatry', 'Wisła', 'Mazury'],
-            Kultura: ['film animowany', 'instrument muzyczny', 'baśń', 'komiks', 'teatr'],
-            Kosmos: ['Układ Słoneczny', 'kometa', 'zaćmienie', 'teleskop kosmiczny', 'orbita'],
-            Jedzenie: ['czekolada', 'ser', 'przyprawy', 'pieczywo', 'kawa'],
-            Sport: ['igrzyska olimpijskie', 'szachy', 'tenis', 'lekkoatletyka', 'żeglarstwo'],
-            Gry: ['planszówka', 'szachy', 'kostka do gry', 'konsola gier']
-        };
-
+        // Zróżnicowana baza naturalnych pytań (głównie Polska i Europa)
         const LOCAL_PROMPTS = [
-            { cat: 'Historia', q: 'Pierwszy budzik mechaniczny wybił pobudkę w...', truth: '1787 roku', hint: '1642 roku w klasztorze', source: 'Baza lokalna' },
-            { cat: 'Historia', q: 'Imperium Osmańskie przestało istnieć oficjalnie w...', truth: '1922 roku', hint: '1804 roku po wojnach', source: 'Baza lokalna' },
-            { cat: 'Historia', q: 'W starożytnym Rzymie popularną pastą do zębów był...', truth: 'sproszkowany popiół lub węgiel', hint: 'czysty ocet z miodem', source: 'Baza lokalna' },
-            { cat: 'Historia', q: 'Pierwszy banknot w Europie wydrukowano w...', truth: 'Szwecji w XVII wieku', hint: 'Wenecji w XIII wieku', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Ośmiornice posiadają aż...', truth: 'trzy serca i niebieską krew', hint: 'dwa mózgi i przezroczysty pancerz', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Wombaty mają odchody o kształcie...', truth: 'sześcianu, żeby się nie turlały', hint: 'idealnych kulek', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Wydry morskie śpiąc na wodzie, często...', truth: 'trzymają się za łapki', hint: 'owijają się wodorostami za szyję', source: 'Baza lokalna' },
-            { cat: 'Przyroda', q: 'Flamingi są różowe głównie przez...', truth: 'barwniki z jedzenia (krewetki i glony)', hint: 'słońce na równiku', source: 'Baza lokalna' },
-            { cat: 'Nauka', q: 'Miód w szczelnym słoiku...', truth: 'praktycznie się nie psuje', hint: 'traci słodycz po 2 latach', source: 'Baza lokalna' },
-            { cat: 'Nauka', q: 'Woda wrze poniżej 100°C...', truth: 'w górach, gdzie jest niższe ciśnienie', hint: 'w garnkach z miedzi', source: 'Baza lokalna' },
-            { cat: 'Nauka', q: 'Błyskawica jest zazwyczaj...', truth: 'znacznie gorętsza niż powierzchnia Słońca', hint: 'zimniejsza od płomienia świecy', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'W Norwegii istnieje miejscowość „Å”, co znaczy...', truth: 'rzekę lub strumień', hint: 'koniec świata', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'Najwyższy szczyt wyłącznie w Polsce to...', truth: 'Kozi Wierch', hint: 'Rysy', source: 'Baza lokalna' },
-            { cat: 'Geografia', q: 'Morze Martwe w rzeczywistości jest...', truth: 'słonym jeziorem', hint: 'zatoką oceanu', source: 'Baza lokalna' },
-            { cat: 'Kultura', q: 'Słowo „robot” pochodzi od czeskiego słowa oznaczającego...', truth: 'ciężką pracę (robota)', hint: 'szybką maszynę', source: 'Baza lokalna' },
-            { cat: 'Kultura', q: 'Pierwszy e-mail wysłano w...', truth: '1971 roku', hint: '1989 roku', source: 'Baza lokalna' },
-            { cat: 'Kultura', q: 'Skrzypce składają się zwykle z...', truth: 'około 70 elementów', hint: '12 elementów', source: 'Baza lokalna' },
-            { cat: 'Kosmos', q: 'Jeden dzień na Wenus trwa dłużej niż...', truth: 'jej rok wokół Słońca', hint: 'trzy doby na Ziemi', source: 'Baza lokalna' },
-            { cat: 'Kosmos', q: 'Na Marsie zachody Słońca mają odcień...', truth: 'niebieskawy', hint: 'intensywnie fioletowy', source: 'Baza lokalna' },
-            { cat: 'Kosmos', q: 'Ślady stóp na Księżycu mogą przetrwać...', truth: 'miliony lat (brak wiatru)', hint: 'kilka miesięcy', source: 'Baza lokalna' },
-            { cat: 'Jedzenie', q: 'Ketchup w najwcześniejszej formie w Azji był...', truth: 'sosem rybnym lub grzybowym bez pomidorów', hint: 'syropem z czarnego bzu', source: 'Baza lokalna' },
-            { cat: 'Jedzenie', q: 'Z botanicznego punktu widzenia jagodą jest...', truth: 'arbuz i banan', hint: 'truskawka i malina', source: 'Baza lokalna' },
-            { cat: 'Jedzenie', q: 'Biała czekolada nie zawiera...', truth: 'kakao w proszku (tylko tłuszcz kakaowy)', hint: 'cukru', source: 'Baza lokalna' },
-            { cat: 'Sport', q: 'Krążek hokejowy bywa mrożony, aby...', truth: 'mniej się odbijał na lodzie', hint: 'nie topił się od tarcia', source: 'Baza lokalna' },
-            { cat: 'Sport', q: 'Rzut rożny w piłce nożnej wymyślono, by...', truth: 'ograniczyć ciągłe wybijanie piłki za linię', hint: 'przyspieszyć wznowienie po faulu', source: 'Baza lokalna' },
-            { cat: 'Sport', q: 'Pierwotnie w tenisie ziemnym używano piłek...', truth: 'w kolorze białym lub czarnym', hint: 'pomarańczowych', source: 'Baza lokalna' },
-            { cat: 'Gry', q: 'Pierwotna nazwa Pac-Mana w Japonii brzmiała...', truth: 'Puck-Man', hint: 'Maze Chaser', source: 'Baza lokalna' },
-            { cat: 'Gry', q: 'Suma oczek na przeciwległych ścianach kostki to zawsze...', truth: '7', hint: '6', source: 'Baza lokalna' }
+            // HISTORIA (Polska & Europa)
+            { cat: 'Historia', region: 'Polska', q: 'Pierwsza polska moneta, denar, została wybita za panowania...', truth: 'Mieszka I lub Bolesława Chrobrego (X–XI w.)', hint: 'Kazimierza Wielkiego' },
+            { cat: 'Historia', region: 'Europa', q: 'Pierwszy banknot w Europie wydrukowano w...', truth: 'Szwecji w XVII wieku', hint: 'Wenecji w XIII wieku' },
+            { cat: 'Historia', region: 'Polska', q: 'Słynny krakowski hejnał mariacki urywa się nagle, ponieważ według legendy...', truth: 'trębacza trafiła strzała w szyję podczas najazdu', hint: 'trąbka pękła od mrozu' },
+            { cat: 'Historia', region: 'Europa', q: 'W starożytnym Rzymie popularnym środkiem do mycia zębów był...', truth: 'sproszkowany popiół lub węgiel drzewny', hint: 'ocet winny z miodem' },
+            { cat: 'Historia', region: 'Polska', q: 'Zamek w Malborku jest największym na świecie zamkiem zbudowanym z...', truth: 'cegły', hint: 'wapienia' },
+            { cat: 'Historia', region: 'Europa', q: 'Przez ponad 100 lat wieża Eiffla w Paryżu miała być rozebrana po...', truth: '20 latach od wystawy światowej w 1889 roku', hint: 'zakończeniu I wojny światowej' },
+            { cat: 'Historia', region: 'Polska', q: 'Kopalnia Soli w Wieliczce działała nieprzerwanie od...', truth: 'XIII wieku (ponad 700 lat)', hint: 'XVI wieku' },
+
+            // GEOGRAFIA (Polska & Europa)
+            { cat: 'Geografia', region: 'Polska', q: 'Najwyższy szczyt położony w całości w Polsce to...', truth: 'Kozi Wierch (2291 m n.p.m.)', hint: 'Rysy' },
+            { cat: 'Geografia', region: 'Polska', q: 'Najdłuższa rzeka Polski, Wisła, ma swoje źródła w...', truth: 'Beskidzie Śląskim (Barania Góra)', hint: 'Tatrach Wysokich' },
+            { cat: 'Geografia', region: 'Polska', q: 'Jedyną pustynią w Polsce (i jedną z największych w Europie) jest...', truth: 'Pustynia Błędowska', hint: 'Pustynia Słowińska' },
+            { cat: 'Geografia', region: 'Europa', q: 'W Norwegii istnieje miejscowość o nazwie „Å”, co po prostu oznacza...', truth: 'rzekę lub strumień', hint: 'koniec świata' },
+            { cat: 'Geografia', region: 'Europa', q: 'Które europejskie państwo ma najwięcej wysp na świecie?', truth: 'Szwecja (ponad 260 tysięcy wysp)', hint: 'Grecja' },
+            { cat: 'Geografia', region: 'Polska', q: 'Najgłębsze jezioro w Polsce (Hańcza) osiąga głębokość ponad...', truth: '108 metrów', hint: '52 metrów' },
+            { cat: 'Geografia', region: 'Europa', q: 'Najkrótsza rzeka w Europie (Republik w Słowenii / Ombla w Chorwacji) ma długość...', truth: 'około 30 metrów (Ombla pod Dubrownikiem)', hint: '3 kilometry' },
+            { cat: 'Geografia', region: 'Europa', q: 'W którym kraju Europy można oficjalnie chodzić pieszo z jednego miasta do drugiego przez 30 sekund, bo ma ono 0,44 km²?', truth: 'Watykan', hint: 'Monako' },
+
+            // PRZYRODA (Polska & Europa)
+            { cat: 'Przyroda', region: 'Polska', q: 'Największym ssakiem lądowym żyjącym na wolności w Polsce (i Europie) jest...', truth: 'żubr', hint: 'łoś' },
+            { cat: 'Przyroda', region: 'Polska', q: 'Puszcza Białowieska jest jednym z ostatnich w Europie fragmentów...', truth: 'pierwotnego lasu nizinnego', hint: 'lasu iglastego typu tajgi' },
+            { cat: 'Przyroda', region: 'Europa', q: 'Dzięcioł nie dostaje wstrząsu mózgu podczas stukania w drzewo, bo...', truth: 'ma specjalną gąbczastą kość i amortyzujący język owinięty wokół czaszki', hint: 'zamyka powieki i nie oddycha' },
+            { cat: 'Przyroda', region: 'Polska', q: 'Bociany białe przylatujące do Polski pokonują zimą drogę aż do...', truth: 'Afryki Subsaharyjskiej (nawet RPA)', hint: 'południowej Hiszpanii' },
+            { cat: 'Przyroda', region: 'Europa', q: 'Flamingi (spotykane np. we francuskim Camargue) są różowe przez...', truth: 'barwniki z pożywienia (krewetek i glonów)', hint: 'promieniowanie UV' },
+            { cat: 'Przyroda', region: 'Polska', q: 'Jedyny jadowity wąż występujący naturalnie w Polsce to...', truth: 'żmija zygzakowata', hint: 'gniewosz plamisty' },
+
+            // NAUKA (Polska & Europa)
+            { cat: 'Nauka', region: 'Polska', q: 'Maria Skłodowska-Curie nazwała jeden z odkrytych przez siebie pierwiastków „polon” na cześć...', truth: 'Polski (której wówczas nie było na mapie Europy)', hint: 'swojej siostry' },
+            { cat: 'Nauka', region: 'Polska', q: 'Ignacy Łukasiewicz, twórca lampy naftowej, pochodził z...', truth: 'Polski (Zaduszniki / Jasło / Lwów)', hint: 'Węgier' },
+            { cat: 'Nauka', region: 'Europa', q: 'Miód pszczeli zamknięty szczelnie w słoiku...', truth: 'praktycznie się nie psuje nawet przez tysiąclecia', hint: 'krystalizuje się na stałe po 30 dniach' },
+            { cat: 'Nauka', region: 'Europa', q: 'Woda wrze w temperaturze niższej niż 100°C...', truth: 'wysoko w górach, np. w Alpach czy Tatrach', hint: 'w miedzianych garnkach' },
+            { cat: 'Nauka', region: 'Europa', q: 'Piorun jest zazwyczaj...', truth: 'kilka razy gorętszy niż powierzchnia Słońca', hint: 'zimniejszy od płomienia świecy' },
+
+            // KULTURA (Polska & Europa)
+            { cat: 'Kultura', region: 'Europa', q: 'Słowo „robot” wymyślono w Czechach i pochodzi od słowa oznaczającego...', truth: 'ciężką pracę przymusową (robota)', hint: 'szybką maszynę' },
+            { cat: 'Kultura', region: 'Polska', q: 'Polski pisarz, którego „Wiedźmin” stał się światowym fenomenem, to...', truth: 'Andrzej Sapkowski', hint: 'Stanisław Lem' },
+            { cat: 'Kultura', region: 'Europa', q: 'Skrzypce składają się zazwyczaj z...', truth: 'około 70 drewnianych elementów', hint: '12 elementów' },
+            { cat: 'Kultura', region: 'Polska', q: 'Najsłynniejszy polski okręt muzeum zacumowany w Gdyni to...', truth: 'ORP Błyskawica', hint: 'ORP Orzeł' },
+            { cat: 'Kultura', region: 'Europa', q: 'W języku fińskim słowo „kalsarikännit” oznacza...', truth: 'picie wina lub piwa w domu w samej bieliźnie bez planu wyjścia', hint: 'kąpiel w zimnym jeziorze po saunie' },
+
+            // JEDZENIE (Polska & Europa)
+            { cat: 'Jedzenie', region: 'Polska', q: 'Tradycyjne polskie „pierogi ruskie” nie pochodzą z Rosji, tylko z...', truth: 'Rusi Czerwonej (dawnych Kresów / Galicji)', hint: 'okolicy Krakowa z XX wieku' },
+            { cat: 'Jedzenie', region: 'Polska', q: 'Rogal świętomarciński z Poznania zawiera tradycyjnie nadzienie z...', truth: 'białego maku', hint: 'słodkiej fasoli' },
+            { cat: 'Jedzenie', region: 'Europa', q: 'Biała czekolada tak naprawdę nie zawiera...', truth: 'proszku kakaowego (jedynie masło kakaowe)', hint: 'cukru' },
+            { cat: 'Jedzenie', region: 'Europa', q: 'Croissant (rogalik maślany) według tradycji powstał najpierw w...', truth: 'Austrii (Wiedeń), a dopiero potem trafił do Francji', hint: 'Włoszech (Mediolan)' },
+            { cat: 'Jedzenie', region: 'Polska', q: 'Oscypek to tradycyjny wędzony ser produkowany głównie z mleka...', truth: 'owczego (ew. z domieszką krowiego)', hint: 'koziego' },
+
+            // SPORT (Polska & Europa)
+            { cat: 'Sport', region: 'Polska', q: 'Polski skoczek narciarski, który zdobył 4 Kryształowe Kule Pucharu Świata, to...', truth: 'Adam Małysz', hint: 'Kamil Stoch' },
+            { cat: 'Sport', region: 'Europa', q: 'Rzut rożny w piłce nożnej (wynaleziony w Anglii) wprowadzono, aby...', truth: 'ograniczyć ciągłe wybijanie piłki za linię końcową', hint: 'przyspieszyć grę po faulu' },
+            { cat: 'Sport', region: 'Europa', q: 'Pierwotnie w tenisie ziemnym (np. na Wimbledonie) używano piłek w kolorze...', truth: 'białym lub czarnym', hint: 'pomarańczowym' },
+            { cat: 'Sport', region: 'Europa', q: 'Krążek hokejowy przed meczem bywa mrożony, aby...', truth: 'mniej się odbijał na lodzie', hint: 'nie topił się od tarcia łyżew' },
+
+            // GRY (Polska & Europa)
+            { cat: 'Gry', region: 'Polska', q: 'Polskie studio CD Projekt RED stworzyło światowej sławy serię gier...', truth: 'Wiedźmin oraz Cyberpunk 2077', hint: 'Dying Light' },
+            { cat: 'Gry', region: 'Europa', q: 'Gra planszowa „Osadnicy z Catanu” (Catan) powstała w...', truth: 'Niemczech', hint: 'Stanach Zjednoczonych' },
+            { cat: 'Gry', region: 'Europa', q: 'Suma oczek na przeciwległych ścianach standardowej kostki do gry to zawsze...', truth: '7', hint: '6' },
+            { cat: 'Gry', region: 'Europa', q: 'Słynna gra logiczna Tetris została stworzona w 1984 roku w...', truth: 'ZSRR (Moskwa, Aleksiej Pażytnow)', hint: 'Japonii' }
         ];
 
         let peer = null;
         let myPeerId = null;
+        let myPlayerToken = null;
         let peerReady = false;
         let isHost = false;
         let roomCode = null;
         let hostConn = null;
-        let clientConns = {};
-        let lobbyPlayers = [];
+        let clientConns = {}; // peerId -> conn
+        let lobbyPlayers = []; // { peerId, token, name, avatarId, disconnected, disconnectTimer }
         let selectedAvatar = 'fox';
         let selectedCategories = CATEGORIES.map(c => c.id);
         let rememberName = true;
@@ -632,6 +643,76 @@
         let soundOn = true;
         let usedPromptKeys = new Set();
         let modalTempCategories = [];
+
+        function getOrCreatePlayerToken() {
+            try {
+                let tok = localStorage.getItem('wkretka_player_token');
+                if (!tok) {
+                    tok = 'pt-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+                    localStorage.setItem('wkretka_player_token', tok);
+                }
+                return tok;
+            } catch (e) {
+                return 'pt-' + Math.random().toString(36).slice(2, 12);
+            }
+        }
+
+        function saveActiveSession(code, role) {
+            try {
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+                    roomCode: code,
+                    role,
+                    ts: Date.now()
+                }));
+                const url = new URL(window.location.href);
+                url.searchParams.set('room', code);
+                window.history.replaceState({}, '', url.toString());
+            } catch (e) {}
+        }
+
+        function clearActiveSession() {
+            try {
+                localStorage.removeItem(SESSION_STORAGE_KEY);
+                const url = new URL(window.location.href);
+                url.searchParams.delete('room');
+                window.history.replaceState({}, '', url.toString());
+            } catch (e) {}
+            updateRejoinBanner();
+        }
+
+        function getSavedSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+                if (!raw) return null;
+                const data = JSON.parse(raw);
+                // Ważność sesji: 4 godziny
+                if (!data?.roomCode || (Date.now() - (data.ts || 0)) > 4 * 60 * 60 * 1000) return null;
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function updateRejoinBanner() {
+            const banner = document.getElementById('rejoin-banner');
+            const label = document.getElementById('rejoin-code-label');
+            const sess = getSavedSession();
+            if (!banner || !label) return;
+            if (sess && !roomCode) {
+                label.textContent = sess.roomCode;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        window.quickRejoin = () => {
+            const sess = getSavedSession();
+            if (!sess) return;
+            const input = document.getElementById('join-code-input');
+            if (input) input.value = sess.roomCode;
+            window.joinRoom(true);
+        };
 
         let audioCtx = null;
         function ensureAudio() {
@@ -679,14 +760,12 @@
         function getCurrentSettingsPayload() {
             const nameVal = (document.getElementById('player-name-input')?.value || '').trim().substring(0, 16);
             const roundsVal = clampRounds(document.getElementById('rounds-number-input')?.value);
-            const extVal = Boolean(document.getElementById('external-prompts-toggle')?.checked);
             return {
                 rememberName,
                 savedName: rememberName ? nameVal : '',
                 avatarId: selectedAvatar,
                 rounds: roundsVal,
                 categories: selectedCategories.length ? selectedCategories : CATEGORIES.map(c => c.id),
-                useInternet: extVal,
                 soundOn
             };
         }
@@ -718,10 +797,6 @@
                 if (typeof data.soundOn === 'boolean') {
                     soundOn = data.soundOn;
                     syncSoundIcon();
-                }
-                if (typeof data.useInternet === 'boolean') {
-                    const extEl = document.getElementById('external-prompts-toggle');
-                    if (extEl) extEl.checked = data.useInternet;
                 }
                 if (Array.isArray(data.categories) && data.categories.length > 0) {
                     const validCats = data.categories.filter(id => CATEGORIES.some(c => c.id === id));
@@ -848,7 +923,6 @@
             document.getElementById('settings-name-input').value = lobbyName;
             document.getElementById('settings-remember-name').checked = rememberName;
             document.getElementById('settings-rounds-input').value = clampRounds(document.getElementById('rounds-number-input')?.value);
-            document.getElementById('settings-external-prompts').checked = Boolean(document.getElementById('external-prompts-toggle')?.checked);
             document.getElementById('settings-sound').checked = soundOn;
             modalTempCategories = [...selectedCategories];
             renderSettingsCategoriesGrid();
@@ -863,7 +937,6 @@
             const sName = (document.getElementById('settings-name-input')?.value || '').trim().substring(0, 16);
             rememberName = Boolean(document.getElementById('settings-remember-name')?.checked);
             const sRounds = clampRounds(document.getElementById('settings-rounds-input')?.value);
-            const sExt = Boolean(document.getElementById('settings-external-prompts')?.checked);
             soundOn = Boolean(document.getElementById('settings-sound')?.checked);
 
             selectedCategories = modalTempCategories.length > 0
@@ -874,8 +947,6 @@
             if (lobbyNameInput && sName) lobbyNameInput.value = sName;
 
             window.setRoundsCount(sRounds);
-            const extToggle = document.getElementById('external-prompts-toggle');
-            if (extToggle) extToggle.checked = sExt;
             syncSoundIcon();
             renderLobbyCategories();
             persistCurrentSettings();
@@ -896,8 +967,6 @@
             soundOn = true;
             const nameEl = document.getElementById('player-name-input');
             if (nameEl) nameEl.value = '';
-            const extEl = document.getElementById('external-prompts-toggle');
-            if (extEl) extEl.checked = true;
             window.setRoundsCount(6);
             renderAvatarPicker();
             renderLobbyCategories();
@@ -947,74 +1016,8 @@
         }
 
         // ==========================================
-        // POBIERANIE PYTAŃ (ROTACJA KATEGORII + WIKIPEDIA PL + BAZA)
+        // BUDOWANIE TALII PYTAŃ (ROTACJA KATEGORII)
         // ==========================================
-        function decodeHtmlEntities(str) {
-            const txt = document.createElement('textarea');
-            txt.innerHTML = String(str || '');
-            return txt.value.trim();
-        }
-
-        function cleanPolishWikiText(raw) {
-            return decodeHtmlEntities(String(raw || ''))
-                .replace(/\[\d+\]/g, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-        }
-
-        function firstSentencePl(text, maxLen = 125) {
-            const clean = cleanPolishWikiText(text);
-            if (!clean) return '';
-            const match = clean.match(/^.+?[.!?](?=\s|$)/);
-            const sentence = match ? match[0] : clean;
-            if (sentence.length <= maxLen) return sentence;
-            return sentence.slice(0, maxLen).replace(/\s+\S*$/, '') + '…';
-        }
-
-        function fetchWithTimeout(url, ms = 4500) {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), ms);
-            return fetch(url, {
-                signal: ctrl.signal,
-                headers: { 'Accept': 'application/json' }
-            }).finally(() => clearTimeout(timer));
-        }
-
-        async function fetchWikiPromptForCategory(cat) {
-            const queries = WIKI_CATEGORY_QUERIES[cat] || ['ciekawostka'];
-            const q = queries[Math.floor(Math.random() * queries.length)];
-            const searchUrl =
-                `https://pl.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}` +
-                `&srnamespace=0&srlimit=10&format=json&origin=*`;
-
-            const res = await fetchWithTimeout(searchUrl, 4500);
-            if (!res || !res.ok) return null;
-            const data = await res.json();
-            const hits = data?.query?.search || [];
-            if (!hits.length) return null;
-
-            const pick = hits[Math.floor(Math.random() * hits.length)];
-            const title = cleanPolishWikiText(pick.title);
-            if (!title || /lista|wykaz|ujednoznacznienie/i.test(title)) return null;
-
-            const sumUrl = `https://pl.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pick.title)}`;
-            const sumRes = await fetchWithTimeout(sumUrl, 4500);
-            if (!sumRes || !sumRes.ok) return null;
-            const sum = await sumRes.json();
-
-            const extract = cleanPolishWikiText(sum.extract || '');
-            if (extract.length < 40 || extract.length > 420) return null;
-
-            const truth = firstSentencePl(extract, 125);
-            return {
-                cat,
-                q: `Co kryje się pod hasłem „${title}”?`,
-                truth,
-                hint: `krótki fakt z kategorii ${cat.toLowerCase()}`,
-                source: 'Wikipedia PL'
-            };
-        }
-
         function pickLocalPromptForCategory(cat, localPools) {
             const pool = localPools[cat] || LOCAL_PROMPTS;
             const fresh = pool.filter(p => !usedPromptKeys.has(p.q));
@@ -1024,7 +1027,7 @@
             return { ...base };
         }
 
-        async function buildRoundDeck(totalRounds, useInternet) {
+        function buildRoundDeck(totalRounds) {
             const count = clampRounds(totalRounds);
             const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
 
@@ -1044,26 +1047,8 @@
             }
             const slots = categoryOrder.slice(0, count);
 
-            let netUsed = 0;
-            const deck = [];
-
-            for (let i = 0; i < slots.length; i++) {
-                const cat = slots[i];
-                const preferWiki = useInternet && navigator.onLine && (i % 3 === 0);
-
-                if (preferWiki) {
-                    const wikiItem = await fetchWikiPromptForCategory(cat).catch(() => null);
-                    if (wikiItem && !usedPromptKeys.has(wikiItem.q)) {
-                        usedPromptKeys.add(wikiItem.q);
-                        deck.push(wikiItem);
-                        netUsed += 1;
-                        continue;
-                    }
-                }
-                deck.push(pickLocalPromptForCategory(cat, localPools));
-            }
-
-            return { deck, netUsed };
+            const deck = slots.map(cat => pickLocalPromptForCategory(cat, localPools));
+            return deck;
         }
 
         function renderAvatarPicker() {
@@ -1142,9 +1127,26 @@
             box.classList.remove('hidden');
         }
 
+        function stopHeartbeat() {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+        }
+
+        function startHeartbeat() {
+            stopHeartbeat();
+            heartbeatTimer = setInterval(() => {
+                if (isHost) {
+                    broadcast({ type: 'PING' });
+                } else if (hostConn && hostConn.open) {
+                    try { hostConn.send({ type: 'PING' }); } catch (e) {}
+                }
+            }, HEARTBEAT_INTERVAL_MS);
+        }
+
         function cleanupPeer() {
             clearTimeout(peerConnectTimer);
             clearTimeout(createRoomTimer);
+            stopHeartbeat();
             try {
                 if (hostConn) { hostConn.close(); hostConn = null; }
                 Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
@@ -1210,6 +1212,12 @@
                     myPeerId = id;
                     peerReady = true;
                     setNetStatus('ready', 'Gotowy P2P', `Połączono (${brokerName})`, false);
+                });
+
+                p.on('disconnected', () => {
+                    if (peer && !peer.destroyed) {
+                        try { peer.reconnect(); } catch (e) {}
+                    }
                 });
 
                 p.on('error', (err) => {
@@ -1290,16 +1298,26 @@
                     peerReady = true;
                     roomCode = code;
                     isHost = true;
+                    saveActiveSession(code, 'host');
                     lobbyPlayers = [{
                         peerId: id,
+                        token: myPlayerToken,
                         name: name.substring(0, 16),
-                        avatarId: selectedAvatar
+                        avatarId: selectedAvatar,
+                        disconnected: false
                     }];
                     setNetStatus('ready', `Host pokoju ${code}`, `Pokój ${code} aktywny`, false);
                     resetLobbyButtons();
+                    startHeartbeat();
                     showWaitingScreen();
                     renderWaitingList();
                     beep(784, 0.12);
+                });
+
+                hp.on('disconnected', () => {
+                    if (hp && !hp.destroyed) {
+                        try { hp.reconnect(); } catch (e) {}
+                    }
                 });
 
                 hp.on('connection', (conn) => handleIncomingClient(conn));
@@ -1333,19 +1351,78 @@
 
             conn.on('data', (msg) => {
                 if (!msg || typeof msg !== 'object') return;
+                if (msg.type === 'PING' || msg.type === 'PONG') return;
 
-                if (msg.type === 'JOIN_ROOM') {
+                if (msg.type === 'JOIN_ROOM' || msg.type === 'REJOIN_ROOM') {
+                    const token = msg.token || conn.peer;
+                    const cleanName = (msg.name || 'Gracz').trim().substring(0, 16) || 'Gracz';
+
+                    // Sprawdź czy gracz wraca do aktywnej gry
                     if (gameState !== null) {
+                        const existing = gameState.players.find(p => p.token === token || p.name.toLowerCase() === cleanName.toLowerCase());
+                        if (existing) {
+                            const oldPeerId = existing.peerId;
+                            if (existing.disconnectTimer) {
+                                clearTimeout(existing.disconnectTimer);
+                                existing.disconnectTimer = null;
+                            }
+                            existing.peerId = conn.peer;
+                            existing.disconnected = false;
+                            clientConns[conn.peer] = conn;
+
+                            // Przepnij oddane odpowiedzi i głosy pod nowe peerId
+                            if (oldPeerId && oldPeerId !== conn.peer) {
+                                if (gameState.submissions[oldPeerId]) {
+                                    gameState.submissions[conn.peer] = gameState.submissions[oldPeerId];
+                                    delete gameState.submissions[oldPeerId];
+                                }
+                                if (gameState.votes[oldPeerId]) {
+                                    gameState.votes[conn.peer] = gameState.votes[oldPeerId];
+                                    delete gameState.votes[oldPeerId];
+                                }
+                                gameState.choices.forEach(c => {
+                                    if (c.authorPeerId === oldPeerId) c.authorPeerId = conn.peer;
+                                    if (Array.isArray(c.voterIds)) {
+                                        c.voterIds = c.voterIds.map(id => id === oldPeerId ? conn.peer : id);
+                                    }
+                                });
+                            }
+
+                            conn.send({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers, myPeerId: conn.peer });
+                            conn.send({ type: 'GAME_SYNC', gameState: sanitizeGameState(gameState) });
+                            pushFeed(`🔄 ${existing.name} wrócił do gry!`);
+                            showToast(`${existing.name} wrócił do gry!`);
+                            syncState();
+                            return;
+                        }
+
                         conn.send({ type: 'REJECT', reason: 'Ta rozgrywka już trwa.' });
                         setTimeout(() => conn.close(), 250);
                         return;
                     }
+
+                    // Sprawdź powrót do poczekalni
+                    const existingLobby = lobbyPlayers.find(p => p.token === token);
+                    if (existingLobby) {
+                        if (existingLobby.disconnectTimer) {
+                            clearTimeout(existingLobby.disconnectTimer);
+                            existingLobby.disconnectTimer = null;
+                        }
+                        existingLobby.peerId = conn.peer;
+                        existingLobby.name = cleanName;
+                        existingLobby.disconnected = false;
+                        clientConns[conn.peer] = conn;
+                        broadcastLobby();
+                        renderWaitingList();
+                        return;
+                    }
+
                     if (lobbyPlayers.length >= 6) {
                         conn.send({ type: 'REJECT', reason: 'Pokój jest pełny (maks. 6 graczy).' });
                         setTimeout(() => conn.close(), 250);
                         return;
                     }
-                    const cleanName = (msg.name || 'Gracz').trim().substring(0, 16) || 'Gracz';
+
                     const usedAv = lobbyPlayers.map(p => p.avatarId);
                     let avId = msg.avatarId;
                     if (!avId || usedAv.includes(avId)) {
@@ -1353,10 +1430,13 @@
                         avId = free ? free.id : AVATARS[0].id;
                     }
 
-                    const idx = lobbyPlayers.findIndex(p => p.peerId === conn.peer);
-                    const entry = { peerId: conn.peer, name: cleanName, avatarId: avId };
-                    if (idx >= 0) lobbyPlayers[idx] = entry;
-                    else lobbyPlayers.push(entry);
+                    lobbyPlayers.push({
+                        peerId: conn.peer,
+                        token,
+                        name: cleanName,
+                        avatarId: avId,
+                        disconnected: false
+                    });
 
                     showToast(`${cleanName} dołączył do pokoju!`);
                     beep(880, 0.12);
@@ -1381,25 +1461,48 @@
             });
 
             conn.on('close', () => {
-                const gone = lobbyPlayers.find(p => p.peerId === conn.peer);
                 delete clientConns[conn.peer];
 
                 if (gameState === null) {
-                    lobbyPlayers = lobbyPlayers.filter(p => p.peerId !== conn.peer);
-                    if (gone) showToast(`${gone.name} opuścił pokój.`);
-                    broadcastLobby();
-                    renderWaitingList();
+                    const gone = lobbyPlayers.find(p => p.peerId === conn.peer);
+                    if (gone) {
+                        gone.disconnected = true;
+                        renderWaitingList();
+                        broadcastLobby();
+                        // Bufor 45s przed usunięciem z poczekalni
+                        gone.disconnectTimer = setTimeout(() => {
+                            if (gone.disconnected && gameState === null) {
+                                lobbyPlayers = lobbyPlayers.filter(p => p.token !== gone.token);
+                                broadcastLobby();
+                                renderWaitingList();
+                            }
+                        }, DISCONNECT_GRACE_MS);
+                    }
                 } else {
                     const pl = gameState.players.find(p => p.peerId === conn.peer);
                     if (pl && !pl.disconnected) {
                         pl.disconnected = true;
-                        pushFeed(`⚠️ ${pl.name} rozłączył się.`);
-                        if (gameState.phase === 'SUBMIT') checkAllSubmitted();
-                        if (gameState.phase === 'VOTE') checkAllVoted();
+                        pushFeed(`⏳ ${pl.name} chwilowo stracił połączenie (czekamy 45 s)...`);
                         syncState();
+                        pl.disconnectTimer = setTimeout(() => {
+                            if (pl.disconnected && gameState) {
+                                pushFeed(`⚠️ ${pl.name} nie wrócił na czas.`);
+                                if (gameState.phase === 'SUBMIT') checkAllSubmitted();
+                                if (gameState.phase === 'VOTE') checkAllVoted();
+                                syncState();
+                            }
+                        }, DISCONNECT_GRACE_MS);
                     }
                 }
             });
+        }
+
+        function sanitizeGameState(state) {
+            if (!state) return null;
+            return {
+                ...state,
+                players: state.players.map(({ disconnectTimer, ...rest }) => rest)
+            };
         }
 
         function broadcast(obj) {
@@ -1411,10 +1514,11 @@
         }
 
         function broadcastLobby() {
-            broadcast({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers });
+            const cleanLobby = lobbyPlayers.map(({ disconnectTimer, ...rest }) => rest);
+            broadcast({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers: cleanLobby });
         }
 
-        window.joinRoom = () => {
+        window.joinRoom = (isRejoin = false) => {
             ensureAudio();
             showLobbyError(null);
             const name = (document.getElementById('player-name-input')?.value || '').trim();
@@ -1431,17 +1535,21 @@
             }
 
             const btn = document.getElementById('join-room-btn');
-            if (btn) {
+            if (btn && !isRejoin) {
                 btn.disabled = true;
                 btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Łączenie...';
             }
 
             const doConnect = () => {
+                if (hostConn) {
+                    try { hostConn.close(); } catch (e) {}
+                }
                 const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
                 hostConn = conn;
 
                 const timer = setTimeout(() => {
-                    if (!roomCode) {
+                    if (!roomCode || reconnectInProgress) {
+                        reconnectInProgress = false;
                         showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
                         resetLobbyButtons();
                         try { conn.close(); } catch (e) {}
@@ -1449,8 +1557,10 @@
                 }, 9000);
 
                 conn.on('open', () => {
+                    reconnectInProgress = false;
                     conn.send({
-                        type: 'JOIN_ROOM',
+                        type: isRejoin ? 'REJOIN_ROOM' : 'JOIN_ROOM',
+                        token: myPlayerToken,
                         name: name.substring(0, 16),
                         avatarId: selectedAvatar
                     });
@@ -1458,24 +1568,36 @@
 
                 conn.on('data', (msg) => {
                     if (!msg || typeof msg !== 'object') return;
+                    if (msg.type === 'PING' || msg.type === 'PONG') return;
+
                     if (msg.type === 'REJECT') {
                         clearTimeout(timer);
+                        reconnectInProgress = false;
                         showLobbyError(msg.reason || 'Odrzucono dołączenie.');
                         resetLobbyButtons();
                         conn.close();
                     } else if (msg.type === 'LOBBY_SYNC') {
                         clearTimeout(timer);
+                        reconnectInProgress = false;
                         roomCode = msg.roomCode;
                         isHost = false;
+                        saveActiveSession(roomCode, 'guest');
                         lobbyPlayers = msg.lobbyPlayers || [];
+                        if (msg.myPeerId) myPeerId = msg.myPeerId;
                         setNetStatus('ready', `Pokój ${roomCode}`, `Połączono z pokojem ${roomCode}`, false);
                         resetLobbyButtons();
-                        showWaitingScreen();
-                        renderWaitingList();
+                        startHeartbeat();
+                        if (!gameState) {
+                            showWaitingScreen();
+                            renderWaitingList();
+                        }
                         beep(880, 0.12);
                     } else if (msg.type === 'GAME_SYNC') {
                         clearTimeout(timer);
+                        reconnectInProgress = false;
                         gameState = msg.gameState;
+                        const me = gameState?.players?.find(p => p.token === myPlayerToken);
+                        if (me) myPeerId = me.peerId;
                         showGameScreen();
                         renderGame();
                     }
@@ -1483,14 +1605,15 @@
 
                 conn.on('close', () => {
                     clearTimeout(timer);
-                    if (roomCode) {
-                        showToast('Rozłączono z hostem pokoju.');
-                        resetToLobby();
+                    if (roomCode && !isHost) {
+                        setNetStatus('connecting', 'Utracono połączenie', 'Wracam do pokoju...', true);
+                        scheduleAutoReconnect();
                     }
                 });
 
                 conn.on('error', () => {
                     clearTimeout(timer);
+                    reconnectInProgress = false;
                     showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
                     resetLobbyButtons();
                 });
@@ -1512,6 +1635,52 @@
             }
         };
 
+        function scheduleAutoReconnect() {
+            if (!roomCode || isHost || reconnectInProgress || document.hidden) return;
+            reconnectInProgress = true;
+            setTimeout(() => {
+                if (roomCode && !isHost && (!hostConn || !hostConn.open)) {
+                    const input = document.getElementById('join-code-input');
+                    if (input) input.value = roomCode;
+                    if (peer && peer.disconnected && !peer.destroyed) {
+                        try { peer.reconnect(); } catch (e) {}
+                    }
+                    window.joinRoom(true);
+                } else {
+                    reconnectInProgress = false;
+                }
+            }, 1500);
+        }
+
+        // Automatyczny powrót po zmianie aplikacji na telefonie
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && roomCode) {
+                if (peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+                if (!isHost && (!hostConn || !hostConn.open)) {
+                    scheduleAutoReconnect();
+                }
+            }
+        });
+
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted && roomCode) {
+                if (peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+                if (!isHost && (!hostConn || !hostConn.open)) {
+                    scheduleAutoReconnect();
+                }
+            }
+        });
+
+        window.addEventListener('online', () => {
+            if (roomCode && !isHost && (!hostConn || !hostConn.open)) {
+                scheduleAutoReconnect();
+            }
+        });
+
         function showWaitingScreen() {
             document.getElementById('header-room-pill').classList.remove('hidden');
             document.getElementById('header-room-code').textContent = roomCode;
@@ -1521,19 +1690,17 @@
 
         function renderWaitingList() {
             const rounds = clampRounds(document.getElementById('rounds-number-input')?.value);
-            const useNet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
 
             document.getElementById('waiting-code').textContent = roomCode;
             document.getElementById('waiting-count').textContent = `${lobbyPlayers.length} / 6`;
             document.getElementById('waiting-rounds-info').textContent = `${rounds} ${rounds === 1 ? 'runda' : (rounds >= 2 && rounds <= 4 ? 'rundy' : 'rund')}`;
-            document.getElementById('waiting-net-prompts-info').textContent = `Wikipedia PL: ${useNet ? 'WŁ.' : 'WYŁ.'}`;
             document.getElementById('waiting-categories-info').textContent = getCategorySummaryText(selectedCategories);
 
             document.getElementById('waiting-players-list').innerHTML = lobbyPlayers.map((p, i) => {
                 const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[i % AVATARS.length];
-                const isMe = p.peerId === myPeerId;
+                const isMe = p.peerId === myPeerId || p.token === myPlayerToken;
                 return `
-                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-2xl px-3.5 py-2.5">
+                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-2xl px-3.5 py-2.5 ${p.disconnected ? 'opacity-60' : ''}">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="w-9 h-9 rounded-full flex items-center justify-center text-lg border border-white/20 shrink-0" style="background:${av.color}">${av.icon}</span>
                         <div class="min-w-0">
@@ -1542,10 +1709,10 @@
                                 ${isMe ? '<span class="text-[10px] bg-fuchsia-600/30 text-fuchsia-300 px-1.5 py-0.5 rounded shrink-0">Ty</span>' : ''}
                                 ${i === 0 ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded shrink-0">Host</span>' : ''}
                             </div>
-                            <div class="text-[11px] text-slate-400">${av.name}</div>
+                            <div class="text-[11px] text-slate-400">${p.disconnected ? 'Łączenie...' : av.name}</div>
                         </div>
                     </div>
-                    <i class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
+                    <i class="fa-solid ${p.disconnected ? 'fa-clock text-amber-400' : 'fa-circle-check text-emerald-400'} shrink-0"></i>
                 </div>`;
             }).join('');
 
@@ -1559,12 +1726,13 @@
             }
         }
 
-        function createInitialGameState(playersList, totalRounds, deck, netUsedCount) {
+        function createInitialGameState(playersList, totalRounds, deck) {
             const players = playersList.map((p, idx) => {
                 const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[idx % AVATARS.length];
                 return {
                     id: idx,
                     peerId: p.peerId,
+                    token: p.token || p.peerId,
                     name: p.name,
                     icon: av.icon,
                     color: av.color,
@@ -1572,10 +1740,6 @@
                     disconnected: false
                 };
             });
-
-            const feedNote = netUsedCount > 0
-                ? `Domieszano ${netUsedCount} krótkich haseł z polskiej Wikipedii.`
-                : 'Użyto lokalnej bazy pytań z rotacją kategorii.';
 
             return {
                 players,
@@ -1586,48 +1750,35 @@
                 submissions: {},
                 choices: [],
                 votes: {},
-                feed: [`Runda 1/${totalRounds} rozpoczęta! Wpiszcie swoje wkrętki.`, feedNote]
+                feed: [`Runda 1/${totalRounds} rozpoczęta! Wpiszcie swoje wkrętki.`]
             };
         }
 
-        window.hostStartGame = async () => {
+        window.hostStartGame = () => {
             if (!isHost || lobbyPlayers.length < 2) return;
             ensureAudio();
 
             const totalRounds = clampRounds(document.getElementById('rounds-number-input')?.value);
-            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
-            const startBtn = document.getElementById('start-game-btn');
-
-            if (startBtn) {
-                startBtn.disabled = true;
-                startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Przygotowywanie talii...';
-            }
-
-            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
-            gameState = createInitialGameState(lobbyPlayers, totalRounds, deck, netUsed);
+            const deck = buildRoundDeck(totalRounds);
+            gameState = createInitialGameState(lobbyPlayers, totalRounds, deck);
             showGameScreen();
             syncState();
             beep(988, 0.15);
-
-            if (startBtn) {
-                startBtn.disabled = false;
-                startBtn.innerHTML = 'Rozpocznij rozgrywkę';
-            }
         };
 
-        window.hostRestartGame = async () => {
+        window.hostRestartGame = () => {
             if (!isHost || !gameState) return;
             const active = gameState.players
                 .filter(p => !p.disconnected)
                 .map(p => ({
                     peerId: p.peerId,
+                    token: p.token,
                     name: p.name,
                     avatarId: AVATARS.find(a => a.icon === p.icon)?.id || 'fox'
                 }));
             const totalRounds = clampRounds(gameState.totalRounds);
-            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
-            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
-            gameState = createInitialGameState(active, totalRounds, deck, netUsed);
+            const deck = buildRoundDeck(totalRounds);
+            gameState = createInitialGameState(active, totalRounds, deck);
             syncState();
         };
 
@@ -1747,6 +1898,9 @@
                 syncState();
             } else if (hostConn && hostConn.open) {
                 hostConn.send({ type: 'SUBMIT_LIE', text });
+            } else {
+                showToast('Chwila — wznawiam połączenie z hostem...');
+                scheduleAutoReconnect();
             }
         };
 
@@ -1762,12 +1916,15 @@
                 syncState();
             } else if (hostConn && hostConn.open) {
                 hostConn.send({ type: 'SUBMIT_VOTE', choiceId });
+            } else {
+                showToast('Chwila — wznawiam połączenie z hostem...');
+                scheduleAutoReconnect();
             }
         };
 
         function syncState() {
             if (isHost) {
-                broadcast({ type: 'GAME_SYNC', gameState });
+                broadcast({ type: 'GAME_SYNC', gameState: sanitizeGameState(gameState) });
             }
             renderGame();
         }
@@ -1778,11 +1935,11 @@
 
         function renderGame() {
             if (!gameState) return;
-            const prompt = gameState.deck[gameState.round - 1] || { cat: 'Pytanie', q: '...', truth: '', source: 'Baza' };
+            const prompt = gameState.deck[gameState.round - 1] || { cat: 'Pytanie', region: 'Polska', q: '...', truth: '' };
 
             document.getElementById('round-badge').textContent = `Runda ${gameState.round} / ${gameState.totalRounds}`;
             document.getElementById('category-badge').textContent = prompt.cat;
-            document.getElementById('source-badge').textContent = prompt.source || 'Baza';
+            document.getElementById('region-badge').textContent = prompt.region || 'Europa';
             document.getElementById('prompt-text').textContent = prompt.q;
 
             const phaseNames = {
@@ -1888,7 +2045,7 @@
 
             const ranked = [...gameState.players].sort((a, b) => b.score - a.score);
             document.getElementById('scoreboard-list').innerHTML = ranked.map(p => {
-                const isMe = p.peerId === myPeerId;
+                const isMe = p.peerId === myPeerId || p.token === myPlayerToken;
                 return `
                 <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-xl px-3 py-2 ${p.disconnected ? 'opacity-50' : ''}">
                     <div class="flex items-center gap-2.5 min-w-0">
@@ -1897,6 +2054,7 @@
                             <div class="font-bold text-xs sm:text-sm text-white truncate flex items-center gap-1">
                                 ${escapeHtml(p.name)}
                                 ${isMe ? '<span class="text-[9px] bg-fuchsia-600/30 text-fuchsia-300 px-1 rounded">Ty</span>' : ''}
+                                ${p.disconnected ? '<span class="text-[9px] text-amber-300">⏳</span>' : ''}
                             </div>
                         </div>
                     </div>
@@ -1972,15 +2130,22 @@
             document.getElementById('leave-modal').classList.add('hidden');
         };
 
-        window.resetToLobby = () => {
+        window.confirmLeaveRoom = () => {
             window.closeLeaveConfirm();
+            clearActiveSession();
+            resetToLobby();
+        };
+
+        window.resetToLobby = () => {
             roomCode = null;
             isHost = false;
             gameState = null;
             lobbyPlayers = [];
+            reconnectInProgress = false;
             document.getElementById('header-room-pill').classList.add('hidden');
             document.getElementById('leave-btn').classList.add('hidden');
             switchScreen('screen-lobby');
+            updateRejoinBanner();
             window.initPeerConnection(false);
         };
 
@@ -2010,16 +2175,13 @@
             document.getElementById('join-code-input')?.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    window.joinRoom();
+                    window.joinRoom(false);
                 }
             });
         }
 
-        window.addEventListener('pagehide', () => {
-            cleanupPeer();
-        });
-
         window.addEventListener('DOMContentLoaded', () => {
+            myPlayerToken = getOrCreatePlayerToken();
             renderAvatarPicker();
             renderLobbyCategories();
             bindRoundsControls();
@@ -2029,6 +2191,7 @@
             renderAvatarPicker();
             renderLobbyCategories();
             checkUrlInvite();
+            updateRejoinBanner();
             window.initPeerConnection(false);
         });
     </script>
