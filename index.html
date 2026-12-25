@@ -148,7 +148,7 @@
                             <button type="button" onclick="setRoundsCount(8)" class="rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-300 hover:border-fuchsia-500">8</button>
                             <button type="button" onclick="setRoundsCount(15)" class="rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-300 hover:border-fuchsia-500">15</button>
                             <button type="button" onclick="setRoundsCount(25)" class="rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-300 hover:border-fuchsia-500">25</button>
-                            <button type="button" onclick="setRoundsCount(50)" class="rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-300 hover:border-amber-400 text-amber-300">50</button>
+                            <button type="button" onclick="setRoundsCount(50)" class="rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-amber-300 hover:border-amber-400">50</button>
                         </div>
                     </div>
 
@@ -170,16 +170,16 @@
                         </div>
                     </div>
 
-                    <!-- Pytania i poprawne odpowiedzi z internetu -->
+                    <!-- Pytania z polskiej Wikipedii -->
                     <div class="pt-1">
                         <label class="flex items-center justify-between gap-3 bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-3 cursor-pointer">
                             <div class="pr-2">
                                 <div class="text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
-                                    <i class="fa-solid fa-globe text-cyan-400"></i>
-                                    Pytania i poprawne odpowiedzi z internetu
+                                    <i class="fa-brands fa-wikipedia-w text-cyan-400"></i>
+                                    Pytania i fakty z polskiej Wikipedii
                                 </div>
                                 <div class="text-[11px] text-slate-400 mt-0.5">
-                                    Pobiera pytania z sieci (Open Trivia + tłumaczenie PL) i dopasowuje poprawną odpowiedź; przy braku sieci używa bazy lokalnej.
+                                    Pobiera losowe hasła bezpośrednio z pl.wikipedia.org (bez tłumaczenia z angielskiego); przy braku sieci używa bazy lokalnej.
                                 </div>
                             </div>
                             <input id="external-prompts-toggle" type="checkbox" checked class="w-5 h-5 accent-fuchsia-500 rounded shrink-0">
@@ -252,7 +252,7 @@
                     <span>•</span>
                     <span id="waiting-rounds-info" class="text-amber-300 font-semibold">6 rund</span>
                     <span>•</span>
-                    <span id="waiting-net-prompts-info" class="text-cyan-300 font-semibold">Pytania z sieci: WŁ.</span>
+                    <span id="waiting-net-prompts-info" class="text-cyan-300 font-semibold">Wikipedia PL: WŁ.</span>
                 </div>
                 <div id="waiting-categories-info" class="text-[11px] text-slate-400">
                     Kategorie: wszystkie
@@ -287,7 +287,6 @@
 
     <!-- EKRAN 3: ROZGRYWKA -->
     <section id="screen-game" class="hidden flex-1 p-3 sm:p-5 max-w-4xl w-full mx-auto flex flex-col gap-3.5 sm:gap-4">
-        <!-- Górny pasek rundy -->
         <div class="glass-card rounded-2xl p-3.5 sm:p-4 flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -313,9 +312,7 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4 flex-1">
-            <!-- Lewa / główna kolumna: interakcja gracza -->
             <div class="lg:col-span-2 flex flex-col gap-3.5 sm:gap-4">
-                <!-- FAZA 1: WPISYWANIE WKRĘTKI -->
                 <div id="phase-submit-card" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between gap-2">
                         <h3 class="font-display font-bold text-base sm:text-lg text-white">
@@ -347,7 +344,6 @@
                     </div>
                 </div>
 
-                <!-- FAZA 2: GŁOSOWANIE NA PRAWDZIWY FAKT -->
                 <div id="phase-vote-card" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-3.5">
                     <div class="flex items-center justify-between gap-2">
                         <h3 class="font-display font-bold text-base sm:text-lg text-white">
@@ -367,7 +363,6 @@
                     <div id="vote-options-list" class="space-y-2.5"></div>
                 </div>
 
-                <!-- FAZA 3: WYNIKI RUNDY + POPRAWNA ODPOWIEDŹ -->
                 <div id="phase-reveal-card" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between gap-2">
                         <h3 class="font-display font-bold text-base sm:text-lg text-white">
@@ -376,7 +371,6 @@
                         <span id="reveal-round-tag" class="text-xs font-semibold text-amber-300 shrink-0"></span>
                     </div>
 
-                    <!-- Wyróżniona poprawna odpowiedź -->
                     <div class="bg-emerald-950/60 border border-emerald-500/60 rounded-2xl p-3.5">
                         <div class="text-[11px] uppercase tracking-wider font-bold text-emerald-300">
                             <i class="fa-solid fa-circle-check mr-1"></i>Poprawna odpowiedź
@@ -399,7 +393,6 @@
                     </div>
                 </div>
 
-                <!-- KONIEC GRY -->
                 <div id="phase-gameover-card" class="hidden glass-card rounded-2xl p-5 sm:p-6 text-center space-y-4">
                     <div class="text-4xl">🏆</div>
                     <h3 class="font-display text-2xl font-bold text-amber-300">Koniec gry!</h3>
@@ -414,7 +407,6 @@
                 </div>
             </div>
 
-            <!-- Prawa kolumna: Tabela wyników i dziennik -->
             <div class="flex flex-col gap-3.5 sm:gap-4">
                 <div class="glass-card rounded-2xl p-4 space-y-2.5">
                     <h3 class="font-display font-bold text-sm uppercase tracking-wider text-slate-300">
@@ -433,7 +425,7 @@
         </div>
     </section>
 
-    <!-- MODAL USTAWIEŃ (ZAPIS IMIENIA, KATEGORII, RUND I ŹRÓDŁA PYTAŃ) -->
+    <!-- MODAL USTAWIEŃ -->
     <div id="settings-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-5 shadow-2xl my-auto">
             <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -447,7 +439,6 @@
             </div>
 
             <div class="space-y-4">
-                <!-- Zapis imienia i avatara -->
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
                     <label for="settings-name-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                         Zapisane imię gracza
@@ -460,7 +451,6 @@
                     </label>
                 </div>
 
-                <!-- Wybór kategorii w ustawieniach -->
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -474,11 +464,10 @@
                     </div>
                     <div id="settings-categories-grid" class="grid grid-cols-2 gap-2"></div>
                     <p class="text-[11px] text-slate-400">
-                        Pytania pochodzą z wielu dziedzin (nie tylko z gier). Jeśli odznaczysz wszystkie, gra automatycznie użyje pełnego zestawu.
+                        Jeśli odznaczysz wszystkie, gra automatycznie użyje pełnego zestawu.
                     </p>
                 </div>
 
-                <!-- Liczba rund i internet -->
                 <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <label for="settings-rounds-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -489,7 +478,7 @@
                     </div>
 
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
-                        <span class="text-xs text-slate-300">Pobieraj pytania i poprawne odpowiedzi z internetu</span>
+                        <span class="text-xs text-slate-300">Pobieraj pytania i fakty z polskiej Wikipedii</span>
                         <input id="settings-external-prompts" type="checkbox" checked class="w-4 h-4 accent-fuchsia-500 rounded">
                     </label>
 
@@ -533,9 +522,6 @@
     </div>
 
     <script>
-        // ==========================================
-        // KONFIGURACJA PEERJS (WEBRTC P2P)
-        // ==========================================
         const PEER_PREFIX = 'wkretka-pl-v1-';
         const MAX_ROUNDS = 50;
         const SETTINGS_STORAGE_KEY = 'wkretka_settings_v1';
@@ -572,7 +558,6 @@
             { id: 'Gry', label: 'Gry', icon: '🎮' }
         ];
 
-        // Rozbudowana baza lokalna z różnych kategorii (nie tylko gry!) + poprawnymi odpowiedziami
         const LOCAL_PROMPTS = [
             { cat: 'Historia', q: 'Pierwszy budzik mechaniczny na świecie wybił pobudkę w...', truth: '1787 roku (skonstruowany przez Levi Hutchins)', hint: '1642 roku w jednym z klasztorów', source: 'Baza lokalna' },
             { cat: 'Historia', q: 'Imperium Osmańskie przestało istnieć oficjalnie w...', truth: '1922 roku (zniesienie sułtanatu)', hint: '1804 roku po wojnach napoleońskich', source: 'Baza lokalna' },
@@ -597,9 +582,6 @@
             { cat: 'Gry', q: 'Pierwszą grą komputerową w kosmosie (na pokładzie stacji Salut 7 w 1982 r.) był...', truth: 'Starflight / gra kosmiczna uruchomiona na komputerze Bit-01', hint: 'Tetris na przenośnej konsoli', source: 'Baza lokalna' }
         ];
 
-        // ==========================================
-        // ZMIENNE STANU APLIKACJI I SIECI
-        // ==========================================
         let peer = null;
         let myPeerId = null;
         let peerReady = false;
@@ -659,9 +641,6 @@
             if (el) el.className = soundOn ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-slate-500';
         }
 
-        // ==========================================
-        // ZAPIS I ODCZYT USTAWIEŃ (IMIĘ, KATEGORIE, RUNDY)
-        // ==========================================
         function getCurrentSettingsPayload() {
             const nameVal = (document.getElementById('player-name-input')?.value || '').trim().substring(0, 16);
             const roundsVal = clampRounds(document.getElementById('rounds-number-input')?.value);
@@ -735,9 +714,6 @@
             });
         }
 
-        // ==========================================
-        // KATEGORIE PYTAŃ (NIE TYLKO Z GIER)
-        // ==========================================
         function getCategorySummaryText(cats) {
             if (!cats || cats.length === 0 || cats.length === CATEGORIES.length) {
                 return 'Wybrano: wszystkie kategorie (w tym Historia, Przyroda, Nauka, Geografia, Kultura, Gry)';
@@ -796,9 +772,6 @@
             showToast('Wybrano kategorie bez gier');
         };
 
-        // ==========================================
-        // MODAL USTAWIEŃ
-        // ==========================================
         function renderSettingsCategoriesGrid() {
             const box = document.getElementById('settings-categories-grid');
             if (!box) return;
@@ -899,9 +872,6 @@
             showToast('Przywrócono ustawienia domyślne');
         };
 
-        // ==========================================
-        // WYBÓR LICZBY RUND (1 - 50)
-        // ==========================================
         function clampRounds(val) {
             const num = parseInt(val, 10);
             if (Number.isNaN(num)) return 6;
@@ -918,9 +888,10 @@
             document.querySelectorAll('.rounds-preset').forEach(btn => {
                 const presetVal = parseInt(btn.textContent.trim(), 10);
                 const active = presetVal === clean;
+                const isFifty = presetVal === 50;
                 btn.className = active
                     ? 'rounds-preset py-1.5 rounded-lg text-xs font-bold bg-fuchsia-600/30 border border-fuchsia-400 text-fuchsia-200'
-                    : 'rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-slate-300 hover:border-fuchsia-500';
+                    : `rounds-preset py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 ${isFifty ? 'text-amber-300 hover:border-amber-400' : 'text-slate-300 hover:border-fuchsia-500'}`;
             });
             persistCurrentSettings();
         };
@@ -941,7 +912,7 @@
         }
 
         // ==========================================
-        // POBIERANIE PYTAŃ I POPRAWNEJ ODPOWIEDZI Z INTERNETU
+        // POBIERANIE PYTAŃ Z POLSKIEJ WIKIPEDII (PL)
         // ==========================================
         function decodeHtmlEntities(str) {
             const txt = document.createElement('textarea');
@@ -949,1100 +920,38 @@
             return txt.value.trim();
         }
 
-        function mapOpenTriviaCategory(rawCat) {
-            const s = String(rawCat || '').toLowerCase();
-            if (s.includes('history')) return 'Historia';
-            if (s.includes('nature') || s.includes('animals')) return 'Przyroda';
-            if (s.includes('science') || s.includes('computers') || s.includes('math')) return 'Nauka';
-            if (s.includes('geography')) return 'Geografia';
-            if (s.includes('space') || s.includes('astronomy')) return 'Kosmos';
-            if (s.includes('sports')) return 'Sport';
-            if (s.includes('game') || s.includes('video')) return 'Gry';
-            if (s.includes('film') || s.includes('music') || s.includes('book') || s.includes('art') || s.includes('television')) return 'Kultura';
+        function cleanPolishWikiText(raw) {
+            return decodeHtmlEntities(String(raw || ''))
+                .replace(/\[\d+\]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function firstSentencePl(text, maxLen = 175) {
+            const clean = cleanPolishWikiText(text);
+            if (!clean) return '';
+            const match = clean.match(/^.+?[.!?](?=\s|$)/);
+            const sentence = match ? match[0] : clean;
+            if (sentence.length <= maxLen) return sentence;
+            return sentence.slice(0, maxLen).replace(/\s+\S*$/, '') + '…';
+        }
+
+        function mapWikiCategoryToGameCategory(title, extract, description) {
+            const hay = `${title} ${description} ${extract}`.toLowerCase();
+            if (/kosmos|gwiazd|planet|galaktyk|księżyc|orbita|nasa|astronomi|teleskop/.test(hay)) return 'Kosmos';
+            if (/histori|król|cesarz|bitw|wojn|imperium|starożytn|wiek|dynasti|powstani/.test(hay)) return 'Historia';
+            if (/geografi|rzek|jezior|gór|wysp|państw|miasto|region|ocean|kontynent|prowincj/.test(hay)) return 'Geografia';
+            if (/gatunek|roślin|zwierzę|ptak|ryb|ssak|owad|drzew|las|ekologi|flora|fauna/.test(hay)) return 'Przyroda';
+            if (/pierwiastek|fizyk|chemi|biologi|matematyk|komputer|atom|cząsteczk|naukow/.test(hay)) return 'Nauka';
+            if (/film|serial|muzyk|książk|powieść|aktor|teatr|malarz|rzeźb|album|zespół/.test(hay)) return 'Kultura';
+            if (/kuchni|potraw|owoc|warzyw|przypraw|ser|zup|ciast|napój|wino/.test(hay)) return 'Jedzenie';
+            if (/piłk|olimpijsk|mistrzostw|klub sportowy|zawodnik|tenis|lekkoatletyk|siatkówk/.test(hay)) return 'Sport';
+            if (/gra komputerow|gra planszow|konsol|nintendo|rpg|strzelank/.test(hay)) return 'Gry';
             return 'Kultura';
         }
 
-        async function translateToPolish(text) {
-            const clean = String(text || '').trim();
-            if (!clean) return clean;
-            try {
-                const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|pl`;
-                const res = await fetchWithTimeout(url, 3200);
-                if (res && res.ok) {
-                    const data = await res.json();
-                    const translated = data?.responseData?.translatedText;
-                    if (translated && typeof translated === 'string' && !translated.includes('MYMEMORY WARNING')) {
-                        return decodeHtmlEntities(translated);
-                    }
-                }
-            } catch (e) {}
-            return clean;
-        }
-
-        function fetchWithTimeout(url, ms = 4000) {
+        function fetchWithTimeout(url, ms = 4500) {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), ms);
-            return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
-        }
-
-        async function fetchInternetQuestions(count) {
-            const needed = Math.min(MAX_ROUNDS, Math.max(1, count));
-            const batchSize = Math.min(50, Math.max(12, needed));
-            const url = `https://opentdb.com/api.php?amount=${batchSize}&type=multiple`;
-
-            const res = await fetchWithTimeout(url, 5500);
-            if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'err'));
-            const data = await res.json();
-            if (data.response_code !== 0 || !Array.isArray(data.results) || data.results.length === 0) {
-                throw new Error('Brak pytań z API');
-            }
-
-            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
-            const filtered = data.results.filter(item => allowedCats.includes(mapOpenTriviaCategory(item.category)));
-            const pool = (filtered.length > 0 ? filtered : data.results).slice(0, needed);
-
-            const translatedItems = await Promise.all(pool.map(async (item) => {
-                const rawQ = decodeHtmlEntities(item.question);
-                const rawTruth = decodeHtmlEntities(item.correct_answer);
-                const mappedCat = mapOpenTriviaCategory(item.category);
-                const rawDistractor = Array.isArray(item.incorrect_answers) && item.incorrect_answers.length
-                    ? decodeHtmlEntities(item.incorrect_answers[0])
-                    : 'inna odpowiedź';
-
-                const [qPl, truthPl, hintPl] = await Promise.all([
-                    translateToPolish(rawQ),
-                    translateToPolish(rawTruth),
-                    translateToPolish(rawDistractor)
-                ]);
-
-                return {
-                    cat: mappedCat,
-                    q: qPl || rawQ,
-                    truth: truthPl || rawTruth,
-                    hint: hintPl || rawDistractor,
-                    source: 'Internet (Open Trivia)'
-                };
-            }));
-
-            return translatedItems;
-        }
-
-        function getLocalDeck(totalRounds) {
-            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
-            const catFiltered = LOCAL_PROMPTS.filter(p => allowedCats.includes(p.cat));
-            const basePool = catFiltered.length > 0 ? catFiltered : LOCAL_PROMPTS;
-
-            const fresh = basePool.filter(p => !usedPromptKeys.has(p.q));
-            let pool = fresh.length >= totalRounds
-                ? [...fresh]
-                : [...fresh, ...basePool.filter(p => usedPromptKeys.has(p.q))];
-
-            if (pool.length === 0) pool = [...basePool];
-            pool.sort(() => Math.random() - 0.5);
-
-            const deck = [];
-            for (let i = 0; i < totalRounds; i++) {
-                const base = pool[i % pool.length];
-                const cycleSuffix = i >= pool.length ? ` (wariant ${Math.floor(i / pool.length) + 1})` : '';
-                deck.push({
-                    cat: base.cat,
-                    q: base.q,
-                    truth: base.truth + cycleSuffix,
-                    hint: base.hint,
-                    source: base.source || 'Baza lokalna'
-                });
-                usedPromptKeys.add(base.q);
-            }
-            return deck;
-        }
-
-        async function buildRoundDeck(totalRounds, useInternet) {
-            const count = clampRounds(totalRounds);
-            if (!useInternet || !navigator.onLine) {
-                return { deck: getLocalDeck(count), netUsed: 0 };
-            }
-
-            try {
-                const netPrompts = await fetchInternetQuestions(count);
-                const uniqueNet = [];
-                const seen = new Set();
-
-                for (const item of netPrompts) {
-                    const key = item.q.toLowerCase();
-                    if (!seen.has(key) && !usedPromptKeys.has(item.q)) {
-                        seen.add(key);
-                        usedPromptKeys.add(item.q);
-                        uniqueNet.push(item);
-                    }
-                }
-
-                const combined = [...uniqueNet];
-                if (combined.length < count) {
-                    const fallback = getLocalDeck(count - combined.length);
-                    combined.push(...fallback);
-                }
-
-                return {
-                    deck: combined.slice(0, count).sort(() => Math.random() - 0.5),
-                    netUsed: uniqueNet.length
-                };
-            } catch (e) {
-                return {
-                    deck: getLocalDeck(count),
-                    netUsed: 0
-                };
-            }
-        }
-
-        // ==========================================
-        // LOBBY I INICJALIZACJA PEERJS
-        // ==========================================
-        function renderAvatarPicker() {
-            const box = document.getElementById('avatar-picker');
-            if (!box) return;
-            box.innerHTML = AVATARS.map(av => {
-                const active = av.id === selectedAvatar;
-                return `
-                <button type="button" onclick="selectAvatar('${av.id}')"
-                    class="min-h-[58px] p-2 rounded-xl border-2 flex flex-col items-center justify-center transition ${active ? 'border-fuchsia-400 bg-slate-800 scale-[1.03]' : 'border-slate-800 bg-slate-950 opacity-75 hover:opacity-100'}">
-                    <span class="text-xl leading-none">${av.icon}</span>
-                    <span class="text-[10px] text-slate-300 mt-1 truncate w-full text-center">${av.name}</span>
-                </button>`;
-            }).join('');
-        }
-
-        window.selectAvatar = (id) => {
-            selectedAvatar = id;
-            renderAvatarPicker();
-            persistCurrentSettings();
-        };
-
-        function checkUrlInvite() {
-            try {
-                const params = new URLSearchParams(window.location.search);
-                const code = (params.get('room') || '').trim().toUpperCase();
-                if (code.length === 4) {
-                    document.getElementById('join-code-input').value = code;
-                    showToast(`Wykryto kod pokoju z linku: ${code}`);
-                }
-            } catch (e) {}
-        }
-
-        function setNetStatus(mode, headerMsg, diagMsg, showRetry = false) {
-            const hEl = document.getElementById('header-net-status');
-            const dot = document.getElementById('diag-dot');
-            const txt = document.getElementById('diag-text');
-            const retry = document.getElementById('diag-retry-btn');
-
-            const map = {
-                connecting: {
-                    hClass: 'text-[11px] text-amber-400 flex items-center gap-1.5 mt-0.5 truncate',
-                    dot: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0',
-                    dDot: 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 animate-pulse'
-                },
-                ready: {
-                    hClass: 'text-[11px] text-emerald-400 flex items-center gap-1.5 mt-0.5 truncate',
-                    dot: 'w-2 h-2 rounded-full bg-emerald-400 shrink-0',
-                    dDot: 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0'
-                },
-                error: {
-                    hClass: 'text-[11px] text-rose-400 flex items-center gap-1.5 mt-0.5 truncate',
-                    dot: 'w-2 h-2 rounded-full bg-rose-400 shrink-0',
-                    dDot: 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0'
-                }
-            };
-            const st = map[mode] || map.connecting;
-            if (hEl) {
-                hEl.className = st.hClass;
-                hEl.innerHTML = `<span class="${st.dot}"></span> ${escapeHtml(headerMsg)}`;
-            }
-            if (dot) dot.className = st.dDot;
-            if (txt) txt.textContent = diagMsg;
-            if (retry) retry.classList.toggle('hidden', !showRetry);
-        }
-
-        function showLobbyError(msg) {
-            const box = document.getElementById('lobby-error');
-            const txt = document.getElementById('lobby-error-text');
-            if (!box || !txt) return;
-            if (!msg) {
-                box.classList.add('hidden');
-                return;
-            }
-            txt.textContent = msg;
-            box.classList.remove('hidden');
-        }
-
-        function cleanupPeer() {
-            try {
-                if (hostConn) { hostConn.close(); hostConn = null; }
-                Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
-                clientConns = {};
-                if (peer) { peer.destroy(); peer = null; }
-            } catch (e) {}
-            peerReady = false;
-            myPeerId = null;
-        }
-
-        function resetLobbyButtons() {
-            const cBtn = document.getElementById('create-room-btn');
-            const jBtn = document.getElementById('join-room-btn');
-            if (cBtn) {
-                cBtn.disabled = false;
-                cBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Utwórz pokój';
-            }
-            if (jBtn) {
-                jBtn.disabled = false;
-                jBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Dołącz';
-            }
-        }
-
-        window.initPeerConnection = () => {
-            cleanupPeer();
-            showLobbyError(null);
-
-            if (typeof Peer === 'undefined') {
-                setNetStatus('error', 'Brak PeerJS', 'Nie udało się załadować biblioteki PeerJS.', true);
-                return;
-            }
-            if (!navigator.onLine) {
-                setNetStatus('error', 'Brak internetu', 'Sprawdź połączenie z internetem i odśwież.', true);
-                return;
-            }
-
-            setNetStatus('connecting', 'Łączenie z serwerem...', 'Łączenie z serwerem sygnalizacyjnym PeerJS...', false);
-
-            try {
-                const p = new Peer(undefined, PEER_CONFIG);
-                peer = p;
-
-                p.on('open', (id) => {
-                    myPeerId = id;
-                    peerReady = true;
-                    setNetStatus('ready', 'Gotowy do gry P2P', 'Połączono z serwerem sygnalizacyjnym WebRTC', false);
-                });
-
-                p.on('error', (err) => {
-                    const msg = String(err?.message || err || '');
-                    const isSec = err?.type === 'security' || err?.name === 'SecurityError' || msg.includes('SecurityError');
-                    if (isSec) {
-                        setNetStatus('error', 'Podgląd blokuje WebSocket', 'Środowisko podglądu blokuje WebSocket. Otwórz plik na hostingu HTTPS, aby łączyć telefony.', false);
-                        showLobbyError('Ten podgląd blokuje połączenia WebSocket. Po uruchomieniu na hostingu HTTPS łączenie wielu telefonów będzie działać normalnie.');
-                    } else if (err.type === 'peer-unavailable') {
-                        showLobbyError('Nie znaleziono pokoju o podanym kodzie.');
-                    } else {
-                        setNetStatus('error', 'Błąd sieci P2P', 'Problem z połączeniem – kliknij Odśwież.', true);
-                    }
-                    resetLobbyButtons();
-                });
-            } catch (e) {
-                setNetStatus('error', 'Błąd WebRTC', 'Nie udało się zainicjalizować połączenia.', true);
-                resetLobbyButtons();
-            }
-        };
-
-        function genRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
-            return code;
-        }
-
-        // ==========================================
-        // TWORZENIE I DOŁĄCZANIE DO POKOJU (HOST & KLIENT)
-        // ==========================================
-        window.createRoom = () => {
-            ensureAudio();
-            showLobbyError(null);
-            const nameInput = document.getElementById('player-name-input');
-            const name = (nameInput ? nameInput.value : '').trim();
-            if (!name) {
-                showLobbyError('Wpisz swoje imię przed utworzeniem pokoju!');
-                return;
-            }
-            if (rememberName) persistCurrentSettings();
-            if (typeof Peer === 'undefined') {
-                showLobbyError('Brak biblioteki PeerJS.');
-                return;
-            }
-
-            const btn = document.getElementById('create-room-btn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Tworzenie...';
-            }
-
-            cleanupPeer();
-            const code = genRoomCode();
-            const hostPeerId = PEER_PREFIX + code;
-
-            setNetStatus('connecting', 'Tworzenie pokoju...', `Rejestrowanie pokoju ${code}...`, false);
-
-            try {
-                const hp = new Peer(hostPeerId, PEER_CONFIG);
-                peer = hp;
-
-                hp.on('open', (id) => {
-                    myPeerId = id;
-                    peerReady = true;
-                    roomCode = code;
-                    isHost = true;
-                    lobbyPlayers = [{
-                        peerId: id,
-                        name: name.substring(0, 16),
-                        avatarId: selectedAvatar
-                    }];
-                    setNetStatus('ready', `Host pokoju ${code}`, `Pokój ${code} aktywny`, false);
-                    resetLobbyButtons();
-                    showWaitingScreen();
-                    renderWaitingList();
-                    beep(784, 0.12);
-                });
-
-                hp.on('connection', (conn) => handleIncomingClient(conn));
-
-                hp.on('error', (err) => {
-                    if (err.type === 'unavailable-id') {
-                        resetLobbyButtons();
-                        window.createRoom();
-                        return;
-                    }
-                    const msg = String(err?.message || err || '');
-                    const isSec = err?.type === 'security' || err?.name === 'SecurityError' || msg.includes('SecurityError');
-                    showLobbyError(isSec
-                        ? 'Środowisko podglądu blokuje WebSocket. Otwórz grę z hostingu HTTPS, aby połączyć telefony.'
-                        : 'Nie udało się utworzyć pokoju (' + err.type + ').');
-                    resetLobbyButtons();
-                });
-            } catch (e) {
-                showLobbyError('Błąd tworzenia pokoju P2P.');
-                resetLobbyButtons();
-            }
-        };
-
-        function handleIncomingClient(conn) {
-            conn.on('open', () => {
-                clientConns[conn.peer] = conn;
-            });
-
-            conn.on('data', (msg) => {
-                if (!msg || typeof msg !== 'object') return;
-
-                if (msg.type === 'JOIN_ROOM') {
-                    if (gameState !== null) {
-                        conn.send({ type: 'REJECT', reason: 'Ta rozgrywka już trwa.' });
-                        setTimeout(() => conn.close(), 250);
-                        return;
-                    }
-                    if (lobbyPlayers.length >= 6) {
-                        conn.send({ type: 'REJECT', reason: 'Pokój jest pełny (maks. 6 graczy).' });
-                        setTimeout(() => conn.close(), 250);
-                        return;
-                    }
-                    const cleanName = (msg.name || 'Gracz').trim().substring(0, 16) || 'Gracz';
-                    const usedAv = lobbyPlayers.map(p => p.avatarId);
-                    let avId = msg.avatarId;
-                    if (!avId || usedAv.includes(avId)) {
-                        const free = AVATARS.find(a => !usedAv.includes(a.id));
-                        avId = free ? free.id : AVATARS[0].id;
-                    }
-
-                    const idx = lobbyPlayers.findIndex(p => p.peerId === conn.peer);
-                    const entry = { peerId: conn.peer, name: cleanName, avatarId: avId };
-                    if (idx >= 0) lobbyPlayers[idx] = entry;
-                    else lobbyPlayers.push(entry);
-
-                    showToast(`${cleanName} dołączył do pokoju!`);
-                    beep(880, 0.12);
-                    broadcastLobby();
-                    renderWaitingList();
-                } else if (msg.type === 'SUBMIT_LIE') {
-                    if (!gameState || gameState.phase !== 'SUBMIT') return;
-                    const text = (msg.text || '').trim().substring(0, 110);
-                    if (!text) return;
-                    gameState.submissions[conn.peer] = text;
-                    checkAllSubmitted();
-                    syncState();
-                } else if (msg.type === 'SUBMIT_VOTE') {
-                    if (!gameState || gameState.phase !== 'VOTE') return;
-                    const { choiceId } = msg;
-                    const choice = gameState.choices.find(c => c.id === choiceId);
-                    if (!choice || choice.authorPeerId === conn.peer) return;
-                    gameState.votes[conn.peer] = choiceId;
-                    checkAllVoted();
-                    syncState();
-                }
-            });
-
-            conn.on('close', () => {
-                const gone = lobbyPlayers.find(p => p.peerId === conn.peer);
-                delete clientConns[conn.peer];
-
-                if (gameState === null) {
-                    lobbyPlayers = lobbyPlayers.filter(p => p.peerId !== conn.peer);
-                    if (gone) showToast(`${gone.name} opuścił pokój.`);
-                    broadcastLobby();
-                    renderWaitingList();
-                } else {
-                    const pl = gameState.players.find(p => p.peerId === conn.peer);
-                    if (pl && !pl.disconnected) {
-                        pl.disconnected = true;
-                        pushFeed(`⚠️ ${pl.name} rozłączył się.`);
-                        if (gameState.phase === 'SUBMIT') checkAllSubmitted();
-                        if (gameState.phase === 'VOTE') checkAllVoted();
-                        syncState();
-                    }
-                }
-            });
-        }
-
-        function broadcast(obj) {
-            Object.values(clientConns).forEach(c => {
-                if (c && c.open) {
-                    try { c.send(obj); } catch (e) {}
-                }
-            });
-        }
-
-        function broadcastLobby() {
-            broadcast({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers });
-        }
-
-        window.joinRoom = () => {
-            ensureAudio();
-            showLobbyError(null);
-            const name = (document.getElementById('player-name-input')?.value || '').trim();
-            const code = (document.getElementById('join-code-input')?.value || '').trim().toUpperCase();
-
-            if (!name) {
-                showLobbyError('Wpisz swoje imię przed dołączeniem!');
-                return;
-            }
-            if (rememberName) persistCurrentSettings();
-            if (code.length !== 4) {
-                showLobbyError('Wpisz 4-znakowy kod pokoju!');
-                return;
-            }
-
-            const btn = document.getElementById('join-room-btn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Łączenie...';
-            }
-
-            const doConnect = () => {
-                const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-                hostConn = conn;
-
-                const timer = setTimeout(() => {
-                    if (!roomCode) {
-                        showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
-                        resetLobbyButtons();
-                        try { conn.close(); } catch (e) {}
-                    }
-                }, 9000);
-
-                conn.on('open', () => {
-                    conn.send({
-                        type: 'JOIN_ROOM',
-                        name: name.substring(0, 16),
-                        avatarId: selectedAvatar
-                    });
-                });
-
-                conn.on('data', (msg) => {
-                    if (!msg || typeof msg !== 'object') return;
-                    if (msg.type === 'REJECT') {
-                        clearTimeout(timer);
-                        showLobbyError(msg.reason || 'Odrzucono dołączenie.');
-                        resetLobbyButtons();
-                        conn.close();
-                    } else if (msg.type === 'LOBBY_SYNC') {
-                        clearTimeout(timer);
-                        roomCode = msg.roomCode;
-                        isHost = false;
-                        lobbyPlayers = msg.lobbyPlayers || [];
-                        setNetStatus('ready', `Pokój ${roomCode}`, `Połączono z pokojem ${roomCode}`, false);
-                        resetLobbyButtons();
-                        showWaitingScreen();
-                        renderWaitingList();
-                        beep(880, 0.12);
-                    } else if (msg.type === 'GAME_SYNC') {
-                        clearTimeout(timer);
-                        gameState = msg.gameState;
-                        showGameScreen();
-                        renderGame();
-                    }
-                });
-
-                conn.on('close', () => {
-                    clearTimeout(timer);
-                    if (roomCode) {
-                        showToast('Rozłączono z hostem pokoju.');
-                        resetToLobby();
-                    }
-                });
-
-                conn.on('error', () => {
-                    clearTimeout(timer);
-                    showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
-                    resetLobbyButtons();
-                });
-            };
-
-            if (!peer || peer.destroyed) {
-                window.initPeerConnection();
-                setTimeout(() => {
-                    if (peer && !peer.destroyed) doConnect();
-                    else {
-                        showLobbyError('Brak połączenia z serwerem sygnalizacyjnym.');
-                        resetLobbyButtons();
-                    }
-                }, 1200);
-            } else if (!peerReady) {
-                peer.once('open', doConnect);
-            } else {
-                doConnect();
-            }
-        };
-
-        // ==========================================
-        // POCZEKALNIA
-        // ==========================================
-        function showWaitingScreen() {
-            document.getElementById('header-room-pill').classList.remove('hidden');
-            document.getElementById('header-room-code').textContent = roomCode;
-            document.getElementById('leave-btn').classList.remove('hidden');
-            switchScreen('screen-waiting');
-        }
-
-        function renderWaitingList() {
-            const rounds = clampRounds(document.getElementById('rounds-number-input')?.value);
-            const useNet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
-
-            document.getElementById('waiting-code').textContent = roomCode;
-            document.getElementById('waiting-count').textContent = `${lobbyPlayers.length} / 6`;
-            document.getElementById('waiting-rounds-info').textContent = `${rounds} ${rounds === 1 ? 'runda' : (rounds >= 2 && rounds <= 4 ? 'rundy' : 'rund')}`;
-            document.getElementById('waiting-net-prompts-info').textContent = `Pytania z sieci: ${useNet ? 'WŁ.' : 'WYŁ.'}`;
-            document.getElementById('waiting-categories-info').textContent = getCategorySummaryText(selectedCategories);
-
-            document.getElementById('waiting-players-list').innerHTML = lobbyPlayers.map((p, i) => {
-                const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[i % AVATARS.length];
-                const isMe = p.peerId === myPeerId;
-                return `
-                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-2xl px-3.5 py-2.5">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="w-9 h-9 rounded-full flex items-center justify-center text-lg border border-white/20 shrink-0" style="background:${av.color}">${av.icon}</span>
-                        <div class="min-w-0">
-                            <div class="font-bold text-sm text-white flex items-center gap-1.5 truncate">
-                                <span class="truncate">${escapeHtml(p.name)}</span>
-                                ${isMe ? '<span class="text-[10px] bg-fuchsia-600/30 text-fuchsia-300 px-1.5 py-0.5 rounded shrink-0">Ty</span>' : ''}
-                                ${i === 0 ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded shrink-0">Host</span>' : ''}
-                            </div>
-                            <div class="text-[11px] text-slate-400">${av.name}</div>
-                        </div>
-                    </div>
-                    <i class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
-                </div>`;
-            }).join('');
-
-            document.getElementById('host-controls').classList.toggle('hidden', !isHost);
-            document.getElementById('guest-controls').classList.toggle('hidden', isHost);
-
-            if (isHost) {
-                const ok = lobbyPlayers.length >= 2;
-                document.getElementById('start-game-btn').disabled = !ok;
-                document.getElementById('min-players-msg').classList.toggle('hidden', ok);
-            }
-        }
-
-        // ==========================================
-        // LOGIKA GRY: WKRĘTKA
-        // ==========================================
-        function createInitialGameState(playersList, totalRounds, deck, netUsedCount) {
-            const players = playersList.map((p, idx) => {
-                const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[idx % AVATARS.length];
-                return {
-                    id: idx,
-                    peerId: p.peerId,
-                    name: p.name,
-                    icon: av.icon,
-                    color: av.color,
-                    score: 0,
-                    disconnected: false
-                };
-            });
-
-            const feedNote = netUsedCount > 0
-                ? `Pobrano ${netUsedCount} pytań z internetu (z poprawnymi odpowiedziami).`
-                : 'Użyto bazy pytań z poprawnymi odpowiedziami.';
-
-            return {
-                players,
-                round: 1,
-                totalRounds,
-                deck,
-                phase: 'SUBMIT', // 'SUBMIT' | 'VOTE' | 'REVEAL' | 'GAME_OVER'
-                submissions: {},
-                choices: [],
-                votes: {},
-                feed: [`Runda 1/${totalRounds} rozpoczęta! Wpiszcie swoje wkrętki.`, feedNote]
-            };
-        }
-
-        window.hostStartGame = async () => {
-            if (!isHost || lobbyPlayers.length < 2) return;
-            ensureAudio();
-
-            const totalRounds = clampRounds(document.getElementById('rounds-number-input')?.value);
-            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
-            const startBtn = document.getElementById('start-game-btn');
-
-            if (startBtn) {
-                startBtn.disabled = true;
-                startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Przygotowywanie pytań...';
-            }
-
-            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
-            gameState = createInitialGameState(lobbyPlayers, totalRounds, deck, netUsed);
-            showGameScreen();
-            syncState();
-            beep(988, 0.15);
-
-            if (startBtn) {
-                startBtn.disabled = false;
-                startBtn.innerHTML = 'Rozpocznij rozgrywkę';
-            }
-        };
-
-        window.hostRestartGame = async () => {
-            if (!isHost || !gameState) return;
-            const active = gameState.players
-                .filter(p => !p.disconnected)
-                .map(p => ({
-                    peerId: p.peerId,
-                    name: p.name,
-                    avatarId: AVATARS.find(a => a.icon === p.icon)?.id || 'fox'
-                }));
-            const totalRounds = clampRounds(gameState.totalRounds);
-            const useInternet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
-            const { deck, netUsed } = await buildRoundDeck(totalRounds, useInternet);
-            gameState = createInitialGameState(active, totalRounds, deck, netUsed);
-            syncState();
-        };
-
-        function pushFeed(msg) {
-            gameState.feed.unshift(msg);
-            if (gameState.feed.length > 35) gameState.feed.pop();
-        }
-
-        function getActivePlayers() {
-            return gameState.players.filter(p => !p.disconnected);
-        }
-
-        function checkAllSubmitted() {
-            const active = getActivePlayers();
-            if (!active.every(p => Boolean(gameState.submissions[p.peerId]))) return;
-
-            const prompt = gameState.deck[gameState.round - 1] || { truth: 'Prawdziwy fakt' };
-            const list = [{
-                id: `TRUTH_${gameState.round}`,
-                text: prompt.truth,
-                isTruth: true,
-                authorPeerId: null,
-                authorName: 'Poprawna odpowiedź',
-                voterIds: []
-            }];
-
-            Object.entries(gameState.submissions).forEach(([peerId, text], idx) => {
-                if (text.toLowerCase() === prompt.truth.toLowerCase()) return;
-                const author = gameState.players.find(p => p.peerId === peerId);
-                list.push({
-                    id: `LIE_${gameState.round}_${idx}`,
-                    text,
-                    isTruth: false,
-                    authorPeerId: peerId,
-                    authorName: author ? author.name : 'Gracz',
-                    voterIds: []
-                });
-            });
-
-            gameState.choices = list.sort(() => Math.random() - 0.5);
-            gameState.votes = {};
-            gameState.phase = 'VOTE';
-            pushFeed(`Wszystkie wkrętki gotowe! Czas na głosowanie.`);
-            beep(784, 0.12);
-        }
-
-        function checkAllVoted() {
-            const active = getActivePlayers();
-            if (!active.every(p => Boolean(gameState.votes[p.peerId]))) return;
-
-            gameState.choices.forEach(c => { c.voterIds = []; });
-
-            // +2 pkt za trafienie poprawnej odpowiedzi, +1 pkt za każdy głos na swój blef
-            active.forEach(voter => {
-                const pickedId = gameState.votes[voter.peerId];
-                const chosen = gameState.choices.find(c => c.id === pickedId);
-                if (!chosen || chosen.authorPeerId === voter.peerId) return;
-
-                chosen.voterIds.push(voter.peerId);
-                if (chosen.isTruth) {
-                    voter.score += 2;
-                } else if (chosen.authorPeerId) {
-                    const author = gameState.players.find(p => p.peerId === chosen.authorPeerId);
-                    if (author) author.score += 1;
-                }
-            });
-
-            gameState.phase = 'REVEAL';
-            pushFeed(`Wyniki rundy ${gameState.round} odsłonięte!`);
-            beep(1046, 0.18);
-        }
-
-        window.hostNextRound = () => {
-            if (!isHost || !gameState) return;
-            if (gameState.round >= gameState.totalRounds) {
-                gameState.phase = 'GAME_OVER';
-                pushFeed(`🏆 Koniec rozgrywki!`);
-            } else {
-                gameState.round += 1;
-                gameState.phase = 'SUBMIT';
-                gameState.submissions = {};
-                gameState.choices = [];
-                gameState.votes = {};
-                pushFeed(`Runda ${gameState.round}/${gameState.totalRounds} — wymyślcie kolejną wkrętkę!`);
-            }
-            syncState();
-        };
-
-        // ==========================================
-        // AKCJE GRACZA (WYSYŁANIE WKRĘTKI I GŁOSU)
-        // ==========================================
-        const SAMPLE_BLUFFS = [
-            'wprowadzono w XIX wieku ze względów czysto praktycznych',
-            'jest wynikiem przypadkowego odkrycia podczas eksperymentu',
-            'dotyczy wyłącznie wyznaczonych dni tygodnia w całym kraju',
-            'zostało uznane za oficjalny rekord na początku XX wieku'
-        ];
-
-        window.fillSampleBluff = () => {
-            const input = document.getElementById('lie-input');
-            if (!input) return;
-            const promptHint = gameState?.deck?.[gameState.round - 1]?.hint;
-            input.value = promptHint || SAMPLE_BLUFFS[Math.floor(Math.random() * SAMPLE_BLUFFS.length)];
-            input.focus();
-        };
-
-        window.submitLie = () => {
-            if (!gameState || gameState.phase !== 'SUBMIT') return;
-            const input = document.getElementById('lie-input');
-            const text = (input ? input.value : '').trim();
-            if (!text) {
-                showToast('Wpisz najpierw swoją wkrętkę!');
-                return;
-            }
-            if (input) input.value = '';
-            beep(660, 0.1);
-
-            if (isHost) {
-                gameState.submissions[myPeerId] = text.substring(0, 110);
-                checkAllSubmitted();
-                syncState();
-            } else if (hostConn && hostConn.open) {
-                hostConn.send({ type: 'SUBMIT_LIE', text });
-            }
-        };
-
-        window.submitVote = (choiceId) => {
-            if (!gameState || gameState.phase !== 'VOTE') return;
-            const choice = gameState.choices.find(c => c.id === choiceId);
-            if (!choice || choice.authorPeerId === myPeerId) return;
-            beep(760, 0.1);
-
-            if (isHost) {
-                gameState.votes[myPeerId] = choiceId;
-                checkAllVoted();
-                syncState();
-            } else if (hostConn && hostConn.open) {
-                hostConn.send({ type: 'SUBMIT_VOTE', choiceId });
-            }
-        };
-
-        function syncState() {
-            if (isHost) {
-                broadcast({ type: 'GAME_SYNC', gameState });
-            }
-            renderGame();
-        }
-
-        // ==========================================
-        // RENDEROWANIE EKRANU GRY
-        // ==========================================
-        function showGameScreen() {
-            switchScreen('screen-game');
-        }
-
-        function renderGame() {
-            if (!gameState) return;
-            const prompt = gameState.deck[gameState.round - 1] || { cat: 'Pytanie', q: '...', truth: '', source: 'Baza' };
-
-            document.getElementById('round-badge').textContent = `Runda ${gameState.round} / ${gameState.totalRounds}`;
-            document.getElementById('category-badge').textContent = prompt.cat;
-            document.getElementById('source-badge').textContent = prompt.source || 'Baza';
-            document.getElementById('prompt-text').textContent = prompt.q;
-
-            const phaseNames = {
-                SUBMIT: 'Blefowanie',
-                VOTE: 'Głosowanie',
-                REVEAL: 'Wyniki rundy',
-                GAME_OVER: 'Koniec gry'
-            };
-            document.getElementById('phase-label').textContent = phaseNames[gameState.phase] || gameState.phase;
-
-            document.getElementById('phase-submit-card').classList.toggle('hidden', gameState.phase !== 'SUBMIT');
-            document.getElementById('phase-vote-card').classList.toggle('hidden', gameState.phase !== 'VOTE');
-            document.getElementById('phase-reveal-card').classList.toggle('hidden', gameState.phase !== 'REVEAL');
-            document.getElementById('phase-gameover-card').classList.toggle('hidden', gameState.phase !== 'GAME_OVER');
-
-            const active = getActivePlayers();
-
-            if (gameState.phase === 'SUBMIT') {
-                const doneCount = active.filter(p => Boolean(gameState.submissions[p.peerId])).length;
-                document.getElementById('submit-progress-text').textContent = `${doneCount} / ${active.length} wysłanych`;
-                const mineDone = Boolean(gameState.submissions[myPeerId]);
-                document.getElementById('already-submitted-box').classList.toggle('hidden', !mineDone);
-                document.getElementById('submit-form-box').classList.toggle('hidden', mineDone);
-            } else if (gameState.phase === 'VOTE') {
-                const doneCount = active.filter(p => Boolean(gameState.votes[p.peerId])).length;
-                document.getElementById('vote-progress-text').textContent = `${doneCount} / ${active.length} głosów`;
-                const myPick = gameState.votes[myPeerId];
-                const mineVoted = Boolean(myPick);
-                document.getElementById('already-voted-box').classList.toggle('hidden', !mineVoted);
-
-                document.getElementById('vote-options-list').innerHTML = gameState.choices.map(c => {
-                    const isMine = c.authorPeerId === myPeerId;
-                    const chosen = myPick === c.id;
-                    return `
-                    <button type="button" ${mineVoted || isMine ? 'disabled' : ''} onclick="submitVote('${c.id}')"
-                        class="w-full min-h-[54px] text-left bg-slate-950/90 border rounded-2xl p-3.5 sm:p-4 transition flex items-center justify-between gap-3 ${
-                            chosen
-                                ? 'border-amber-400 bg-amber-500/15 text-white'
-                                : isMine
-                                    ? 'border-slate-800 text-slate-500 cursor-not-allowed'
-                                    : 'border-slate-700 hover:border-fuchsia-400 active:scale-[0.99] text-white cursor-pointer disabled:opacity-60'
-                        }">
-                        <span class="font-semibold text-sm sm:text-base leading-snug">„${escapeHtml(c.text)}”</span>
-                        <span class="text-xs font-bold shrink-0 ${isMine ? 'text-slate-500' : chosen ? 'text-amber-300' : 'text-fuchsia-300'}">
-                            ${isMine ? 'Twój blef' : chosen ? 'Twój głos ✓' : 'Głosuj'}
-                        </span>
-                    </button>`;
-                }).join('');
-            } else if (gameState.phase === 'REVEAL') {
-                document.getElementById('reveal-round-tag').textContent = `Runda ${gameState.round} / ${gameState.totalRounds}`;
-                document.getElementById('reveal-truth-banner').textContent = `„${prompt.truth}”`;
-
-                document.getElementById('reveal-options-list').innerHTML = gameState.choices.map(c => {
-                    const voters = (c.voterIds || [])
-                        .map(id => gameState.players.find(p => p.peerId === id)?.name)
-                        .filter(Boolean);
-                    return `
-                    <div class="rounded-2xl p-3.5 sm:p-4 space-y-1.5 border ${
-                        c.isTruth
-                            ? 'bg-emerald-950/50 border-emerald-500/70'
-                            : 'bg-slate-950/90 border-slate-800'
-                    }">
-                        <div class="flex items-start justify-between gap-2 flex-wrap">
-                            <div class="font-bold text-sm sm:text-base leading-snug ${c.isTruth ? 'text-emerald-300' : 'text-white'}">
-                                ${c.isTruth ? '✅ ' : '🎭 '}„${escapeHtml(c.text)}”
-                            </div>
-                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
-                                c.isTruth
-                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                    : 'bg-fuchsia-500/20 text-fuchsia-300'
-                            }">
-                                ${c.isTruth ? 'POPRAWNA ODPOWIEDŹ (+2 pkt)' : `Blef: ${escapeHtml(c.authorName)} (+1/głos)`}
-                            </span>
-                        </div>
-                        <div class="text-xs text-slate-400">
-                            Głosowali (${voters.length}): ${voters.length ? voters.map(escapeHtml).join(', ') : 'brak'}
-                        </div>
-                    </div>`;
-                }).join('');
-
-                document.getElementById('reveal-host-box').classList.toggle('hidden', !isHost);
-                document.getElementById('reveal-guest-box').classList.toggle('hidden', isHost);
-            } else if (gameState.phase === 'GAME_OVER') {
-                const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
-                const topScore = sorted[0]?.score ?? 0;
-                const winners = sorted.filter(p => p.score === topScore).map(p => p.name);
-                document.getElementById('gameover-winner-text').innerHTML =
-                    `Zwycięzca: <span class="text-amber-300 font-bold">${escapeHtml(winners.join(' & '))}</span> (${topScore} pkt)!`;
-
-                document.getElementById('gameover-podium').innerHTML = sorted.map((p, idx) => `
-                    <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                        <div class="flex items-center gap-2.5">
-                            <span class="font-mono text-xs text-slate-400">#${idx + 1}</span>
-                            <span class="text-lg">${p.icon}</span>
-                            <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
-                        </div>
-                        <span class="font-mono font-bold text-sm text-amber-300">${p.score} pkt</span>
-                    </div>
-                `).join('');
-
-                document.getElementById('gameover-host-actions').classList.toggle('hidden', !isHost);
-            }
-
-            // Tabela wyników
-            const ranked = [...gameState.players].sort((a, b) => b.score - a.score);
-            document.getElementById('scoreboard-list').innerHTML = ranked.map(p => {
-                const isMe = p.peerId === myPeerId;
-                return `
-                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-xl px-3 py-2 ${p.disconnected ? 'opacity-50' : ''}">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-base shrink-0" style="background:${p.color}">${p.icon}</span>
-                        <div class="truncate">
-                            <div class="font-bold text-xs sm:text-sm text-white truncate flex items-center gap-1">
-                                ${escapeHtml(p.name)}
-                                ${isMe ? '<span class="text-[9px] bg-fuchsia-600/30 text-fuchsia-300 px-1 rounded">Ty</span>' : ''}
-                            </div>
-                        </div>
-                    </div>
-                    <span class="font-mono font-bold text-sm text-amber-300 shrink-0">${p.score} pkt</span>
-                </div>`;
-            }).join('');
-
-            // Dziennik
-            document.getElementById('game-feed').innerHTML = gameState.feed.map((entry, idx) => `
-                <div class="py-1 border-b border-slate-800/70 ${idx === 0 ? 'text-fuchsia-200 font-medium' : 'text-slate-400'}">
-                    ${escapeHtml(entry)}
-                </div>
-            `).join('');
-        }
-
-        // ==========================================
-        // NAWIGACJA I NARZĘDZIA POMOCNICZE
-        // ==========================================
-        function switchScreen(id) {
-            ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(s => {
-                document.getElementById(s).classList.add('hidden');
-            });
-            document.getElementById(id).classList.remove('hidden');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        async function copyText(text, msg) {
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(text);
-                    showToast(msg);
-                    return;
-                }
-            } catch (e) {}
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(ta);
-            showToast(msg);
-        }
-
-        window.copyRoomCode = () => {
-            if (roomCode) copyText(roomCode, 'Skopiowano kod: ' + roomCode);
-        };
-
-        window.shareOrCopyInvite = async () => {
-            if (!roomCode) return;
-            const url = new URL(window.location.href);
-            url.searchParams.set('room', roomCode);
-            const shareUrl = url.toString();
-
-            if (navigator.share) {
-                try {
-                    await navigator.share({
-                        title: 'Wkrętka — dołącz do pokoju!',
-                        text: `Dołącz do gry Wkrętka! Kod pokoju: ${roomCode}`,
-                        url: shareUrl
-                    });
-                    return;
-                } catch (e) {
-                    if (e && e.name === 'AbortError') return;
-                }
-            }
-            copyText(shareUrl, 'Skopiowano link zaproszenia!');
-        };
-
-        window.openLeaveConfirm = () => {
-            document.getElementById('leave-modal').classList.remove('hidden');
-        };
-
-        window.closeLeaveConfirm = () => {
-            document.getElementById('leave-modal').classList.add('hidden');
-        };
-
-        window.resetToLobby = () => {
-            window.closeLeaveConfirm();
-            roomCode = null;
-            isHost = false;
-            gameState = null;
-            lobbyPlayers = [];
-            document.getElementById('header-room-pill').classList.add('hidden');
-            document.getElementById('leave-btn').classList.add('hidden');
-            switchScreen('screen-lobby');
-            window.initPeerConnection();
-        };
-
-        let toastTimer = null;
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            if (!el) return;
-            el.textContent = msg;
-            el.classList.remove('opacity-0');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2600);
-        }
-
-        function escapeHtml(str) {
-            return String(str).replace(/[&<>"']/g, c => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[c]));
-        }
-
-        function bindEnterKeys() {
-            document.getElementById('lie-input')?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    window.submitLie();
-                }
-            });
-            document.getElementById('join-code-input')?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    window.joinRoom();
-                }
-            });
-        }
-
-        window.addEventListener('pagehide', () => {
-            cleanupPeer();
-        });
-
-        window.addEventListener('DOMContentLoaded', () => {
-            renderAvatarPicker();
-            renderLobbyCategories();
-            bindRoundsControls();
-            bindNameAutosave();
-            bindEnterKeys();
-            loadSavedSettings();
-            renderAvatarPicker();
-            renderLobbyCategories();
-            checkUrlInvite();
-            window.initPeerConnection();
-        });
-    </script>
-</body>
-</html>
+            return fetch(url, {
+                signal: ctrl.signal,
