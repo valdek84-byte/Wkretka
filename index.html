@@ -955,3 +955,621 @@
             const timer = setTimeout(() => ctrl.abort(), ms);
             return fetch(url, {
                 signal: ctrl.signal,
+                headers: { 'Accept': 'application/json' }
+            }).finally(() => clearTimeout(timer));
+        }
+
+        async function fetchSingleWikiSummary() {
+            const url = 'https://pl.wikipedia.org/api/rest_v1/page/random/summary';
+            const res = await fetchWithTimeout(url, 4500);
+            if (!res || !res.ok) throw new Error('Wiki HTTP ' + (res ? res.status : 'err'));
+            const data = await res.json();
+
+            if (!data || data.type === 'disambiguation') return null;
+            const title = cleanPolishWikiText(data.title);
+            const extract = cleanPolishWikiText(data.extract);
+            const description = cleanPolishWikiText(data.description);
+
+            if (!title || !extract || extract.length < 55) return null;
+            if (/strona ujednoznaczniająca|wykaz |lista /i.test(title)) return null;
+
+            const cat = mapWikiCategoryToGameCategory(title, extract, description);
+            const truth = firstSentencePl(extract, 165);
+            const shortDesc = description ? `${description} — ` : '';
+            const question = `Co według polskiej Wikipedii opisuje hasło „${title}”?`;
+            const hint = `${shortDesc}hasło encyklopedyczne z kategorii ${cat.toLowerCase()}.`.slice(0, 110);
+
+            return {
+                cat,
+                q: question,
+                truth,
+                hint,
+                source: 'Wikipedia PL'
+            };
+        }
+
+        async function fetchInternetQuestions(count) {
+            const needed = Math.min(MAX_ROUNDS, Math.max(1, count));
+            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
+            const attempts = Math.min(90, Math.max(16, needed * 3));
+            const collected = [];
+            const seenTitles = new Set();
+
+            const chunkSize = 6;
+            for (let i = 0; i < attempts && collected.length < needed; i += chunkSize) {
+                const batch = await Promise.all(
+                    Array.from({ length: chunkSize }, () => fetchSingleWikiSummary().catch(() => null))
+                );
+                for (const item of batch) {
+                    if (!item) continue;
+                    const key = item.q.toLowerCase();
+                    if (seenTitles.has(key) || usedPromptKeys.has(item.q)) continue;
+                    if (allowedCats.length < CATEGORIES.length && !allowedCats.includes(item.cat)) continue;
+                    seenTitles.add(key);
+                    collected.push(item);
+                    if (collected.length >= needed) break;
+                }
+            }
+
+            if (collected.length === 0) {
+                throw new Error('Brak haseł z polskiej Wikipedii');
+            }
+            return collected;
+        }
+
+        function getLocalDeck(totalRounds) {
+            const allowedCats = selectedCategories.length > 0 ? selectedCategories : CATEGORIES.map(c => c.id);
+            const catFiltered = LOCAL_PROMPTS.filter(p => allowedCats.includes(p.cat));
+            const basePool = catFiltered.length > 0 ? catFiltered : LOCAL_PROMPTS;
+
+            const fresh = basePool.filter(p => !usedPromptKeys.has(p.q));
+            let pool = fresh.length >= totalRounds
+                ? [...fresh]
+                : [...fresh, ...basePool.filter(p => usedPromptKeys.has(p.q))];
+
+            if (pool.length === 0) pool = [...basePool];
+            pool.sort(() => Math.random() - 0.5);
+
+            const deck = [];
+            for (let i = 0; i < totalRounds; i++) {
+                const base = pool[i % pool.length];
+                const cycleSuffix = i >= pool.length ? ` (wariant ${Math.floor(i / pool.length) + 1})` : '';
+                deck.push({
+                    cat: base.cat,
+                    q: base.q,
+                    truth: base.truth + cycleSuffix,
+                    hint: base.hint,
+                    source: base.source || 'Baza lokalna'
+                });
+                usedPromptKeys.add(base.q);
+            }
+            return deck;
+        }
+
+        async function buildRoundDeck(totalRounds, useInternet) {
+            const count = clampRounds(totalRounds);
+            if (!useInternet || !navigator.onLine) {
+                return { deck: getLocalDeck(count), netUsed: 0 };
+            }
+
+            try {
+                const netPrompts = await fetchInternetQuestions(count);
+                const uniqueNet = [];
+                const seen = new Set();
+
+                for (const item of netPrompts) {
+                    const key = item.q.toLowerCase();
+                    if (!seen.has(key) && !usedPromptKeys.has(item.q)) {
+                        seen.add(key);
+                        usedPromptKeys.add(item.q);
+                        uniqueNet.push(item);
+                    }
+                }
+
+                const combined = [...uniqueNet];
+                if (combined.length < count) {
+                    const fallback = getLocalDeck(count - combined.length);
+                    combined.push(...fallback);
+                }
+
+                return {
+                    deck: combined.slice(0, count).sort(() => Math.random() - 0.5),
+                    netUsed: uniqueNet.length
+                };
+            } catch (e) {
+                return {
+                    deck: getLocalDeck(count),
+                    netUsed: 0
+                };
+            }
+        }
+
+        function renderAvatarPicker() {
+            const box = document.getElementById('avatar-picker');
+            if (!box) return;
+            box.innerHTML = AVATARS.map(av => {
+                const active = av.id === selectedAvatar;
+                return `
+                <button type="button" onclick="selectAvatar('${av.id}')"
+                    class="min-h-[58px] p-2 rounded-xl border-2 flex flex-col items-center justify-center transition ${active ? 'border-fuchsia-400 bg-slate-800 scale-[1.03]' : 'border-slate-800 bg-slate-950 opacity-75 hover:opacity-100'}">
+                    <span class="text-xl leading-none">${av.icon}</span>
+                    <span class="text-[10px] text-slate-300 mt-1 truncate w-full text-center">${av.name}</span>
+                </button>`;
+            }).join('');
+        }
+
+        window.selectAvatar = (id) => {
+            selectedAvatar = id;
+            renderAvatarPicker();
+            persistCurrentSettings();
+        };
+
+        function checkUrlInvite() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const code = (params.get('room') || '').trim().toUpperCase();
+                if (code.length === 4) {
+                    document.getElementById('join-code-input').value = code;
+                    showToast(`Wykryto kod pokoju z linku: ${code}`);
+                }
+            } catch (e) {}
+        }
+
+        function setNetStatus(mode, headerMsg, diagMsg, showRetry = false) {
+            const hEl = document.getElementById('header-net-status');
+            const dot = document.getElementById('diag-dot');
+            const txt = document.getElementById('diag-text');
+            const retry = document.getElementById('diag-retry-btn');
+
+            const map = {
+                connecting: {
+                    hClass: 'text-[11px] text-amber-400 flex items-center gap-1.5 mt-0.5 truncate',
+                    dot: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0',
+                    dDot: 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 animate-pulse'
+                },
+                ready: {
+                    hClass: 'text-[11px] text-emerald-400 flex items-center gap-1.5 mt-0.5 truncate',
+                    dot: 'w-2 h-2 rounded-full bg-emerald-400 shrink-0',
+                    dDot: 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0'
+                },
+                error: {
+                    hClass: 'text-[11px] text-rose-400 flex items-center gap-1.5 mt-0.5 truncate',
+                    dot: 'w-2 h-2 rounded-full bg-rose-400 shrink-0',
+                    dDot: 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0'
+                }
+            };
+            const st = map[mode] || map.connecting;
+            if (hEl) {
+                hEl.className = st.hClass;
+                hEl.innerHTML = `<span class="${st.dot}"></span> ${escapeHtml(headerMsg)}`;
+            }
+            if (dot) dot.className = st.dDot;
+            if (txt) txt.textContent = diagMsg;
+            if (retry) retry.classList.toggle('hidden', !showRetry);
+        }
+
+        function showLobbyError(msg) {
+            const box = document.getElementById('lobby-error');
+            const txt = document.getElementById('lobby-error-text');
+            if (!box || !txt) return;
+            if (!msg) {
+                box.classList.add('hidden');
+                return;
+            }
+            txt.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function cleanupPeer() {
+            try {
+                if (hostConn) { hostConn.close(); hostConn = null; }
+                Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
+                clientConns = {};
+                if (peer) { peer.destroy(); peer = null; }
+            } catch (e) {}
+            peerReady = false;
+            myPeerId = null;
+        }
+
+        function resetLobbyButtons() {
+            const cBtn = document.getElementById('create-room-btn');
+            const jBtn = document.getElementById('join-room-btn');
+            if (cBtn) {
+                cBtn.disabled = false;
+                cBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Utwórz pokój';
+            }
+            if (jBtn) {
+                jBtn.disabled = false;
+                jBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Dołącz';
+            }
+        }
+
+        window.initPeerConnection = () => {
+            cleanupPeer();
+            showLobbyError(null);
+
+            if (typeof Peer === 'undefined') {
+                setNetStatus('error', 'Brak PeerJS', 'Nie udało się załadować biblioteki PeerJS.', true);
+                return;
+            }
+            if (!navigator.onLine) {
+                setNetStatus('error', 'Brak internetu', 'Sprawdź połączenie z internetem i odśwież.', true);
+                return;
+            }
+
+            setNetStatus('connecting', 'Łączenie z serwerem...', 'Łączenie z serwerem sygnalizacyjnym PeerJS...', false);
+
+            try {
+                const p = new Peer(undefined, PEER_CONFIG);
+                peer = p;
+
+                p.on('open', (id) => {
+                    myPeerId = id;
+                    peerReady = true;
+                    setNetStatus('ready', 'Gotowy do gry P2P', 'Połączono z serwerem sygnalizacyjnym WebRTC', false);
+                });
+
+                p.on('error', (err) => {
+                    const msg = String(err?.message || err || '');
+                    const isSec = err?.type === 'security' || err?.name === 'SecurityError' || msg.includes('SecurityError');
+                    if (isSec) {
+                        setNetStatus('error', 'Podgląd blokuje WebSocket', 'Środowisko podglądu blokuje WebSocket. Otwórz plik na hostingu HTTPS, aby łączyć telefony.', false);
+                        showLobbyError('Ten podgląd blokuje połączenia WebSocket. Po uruchomieniu na hostingu HTTPS łączenie wielu telefonów będzie działać normalnie.');
+                    } else if (err.type === 'peer-unavailable') {
+                        showLobbyError('Nie znaleziono pokoju o podanym kodzie.');
+                    } else {
+                        setNetStatus('error', 'Błąd sieci P2P', 'Problem z połączeniem – kliknij Odśwież.', true);
+                    }
+                    resetLobbyButtons();
+                });
+            } catch (e) {
+                setNetStatus('error', 'Błąd WebRTC', 'Nie udało się zainicjalizować połączenia.', true);
+                resetLobbyButtons();
+            }
+        };
+
+        function genRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        window.createRoom = () => {
+            ensureAudio();
+            showLobbyError(null);
+            const nameInput = document.getElementById('player-name-input');
+            const name = (nameInput ? nameInput.value : '').trim();
+            if (!name) {
+                showLobbyError('Wpisz swoje imię przed utworzeniem pokoju!');
+                return;
+            }
+            if (rememberName) persistCurrentSettings();
+            if (typeof Peer === 'undefined') {
+                showLobbyError('Brak biblioteki PeerJS.');
+                return;
+            }
+
+            const btn = document.getElementById('create-room-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Tworzenie...';
+            }
+
+            cleanupPeer();
+            const code = genRoomCode();
+            const hostPeerId = PEER_PREFIX + code;
+
+            setNetStatus('connecting', 'Tworzenie pokoju...', `Rejestrowanie pokoju ${code}...`, false);
+
+            try {
+                const hp = new Peer(hostPeerId, PEER_CONFIG);
+                peer = hp;
+
+                hp.on('open', (id) => {
+                    myPeerId = id;
+                    peerReady = true;
+                    roomCode = code;
+                    isHost = true;
+                    lobbyPlayers = [{
+                        peerId: id,
+                        name: name.substring(0, 16),
+                        avatarId: selectedAvatar
+                    }];
+                    setNetStatus('ready', `Host pokoju ${code}`, `Pokój ${code} aktywny`, false);
+                    resetLobbyButtons();
+                    showWaitingScreen();
+                    renderWaitingList();
+                    beep(784, 0.12);
+                });
+
+                hp.on('connection', (conn) => handleIncomingClient(conn));
+
+                hp.on('error', (err) => {
+                    if (err.type === 'unavailable-id') {
+                        resetLobbyButtons();
+                        window.createRoom();
+                        return;
+                    }
+                    const msg = String(err?.message || err || '');
+                    const isSec = err?.type === 'security' || err?.name === 'SecurityError' || msg.includes('SecurityError');
+                    showLobbyError(isSec
+                        ? 'Środowisko podglądu blokuje WebSocket. Otwórz grę z hostingu HTTPS, aby połączyć telefony.'
+                        : 'Nie udało się utworzyć pokoju (' + err.type + ').');
+                    resetLobbyButtons();
+                });
+            } catch (e) {
+                showLobbyError('Błąd tworzenia pokoju P2P.');
+                resetLobbyButtons();
+            }
+        };
+
+        function handleIncomingClient(conn) {
+            conn.on('open', () => {
+                clientConns[conn.peer] = conn;
+            });
+
+            conn.on('data', (msg) => {
+                if (!msg || typeof msg !== 'object') return;
+
+                if (msg.type === 'JOIN_ROOM') {
+                    if (gameState !== null) {
+                        conn.send({ type: 'REJECT', reason: 'Ta rozgrywka już trwa.' });
+                        setTimeout(() => conn.close(), 250);
+                        return;
+                    }
+                    if (lobbyPlayers.length >= 6) {
+                        conn.send({ type: 'REJECT', reason: 'Pokój jest pełny (maks. 6 graczy).' });
+                        setTimeout(() => conn.close(), 250);
+                        return;
+                    }
+                    const cleanName = (msg.name || 'Gracz').trim().substring(0, 16) || 'Gracz';
+                    const usedAv = lobbyPlayers.map(p => p.avatarId);
+                    let avId = msg.avatarId;
+                    if (!avId || usedAv.includes(avId)) {
+                        const free = AVATARS.find(a => !usedAv.includes(a.id));
+                        avId = free ? free.id : AVATARS[0].id;
+                    }
+
+                    const idx = lobbyPlayers.findIndex(p => p.peerId === conn.peer);
+                    const entry = { peerId: conn.peer, name: cleanName, avatarId: avId };
+                    if (idx >= 0) lobbyPlayers[idx] = entry;
+                    else lobbyPlayers.push(entry);
+
+                    showToast(`${cleanName} dołączył do pokoju!`);
+                    beep(880, 0.12);
+                    broadcastLobby();
+                    renderWaitingList();
+                } else if (msg.type === 'SUBMIT_LIE') {
+                    if (!gameState || gameState.phase !== 'SUBMIT') return;
+                    const text = (msg.text || '').trim().substring(0, 110);
+                    if (!text) return;
+                    gameState.submissions[conn.peer] = text;
+                    checkAllSubmitted();
+                    syncState();
+                } else if (msg.type === 'SUBMIT_VOTE') {
+                    if (!gameState || gameState.phase !== 'VOTE') return;
+                    const { choiceId } = msg;
+                    const choice = gameState.choices.find(c => c.id === choiceId);
+                    if (!choice || choice.authorPeerId === conn.peer) return;
+                    gameState.votes[conn.peer] = choiceId;
+                    checkAllVoted();
+                    syncState();
+                }
+            });
+
+            conn.on('close', () => {
+                const gone = lobbyPlayers.find(p => p.peerId === conn.peer);
+                delete clientConns[conn.peer];
+
+                if (gameState === null) {
+                    lobbyPlayers = lobbyPlayers.filter(p => p.peerId !== conn.peer);
+                    if (gone) showToast(`${gone.name} opuścił pokój.`);
+                    broadcastLobby();
+                    renderWaitingList();
+                } else {
+                    const pl = gameState.players.find(p => p.peerId === conn.peer);
+                    if (pl && !pl.disconnected) {
+                        pl.disconnected = true;
+                        pushFeed(`⚠️ ${pl.name} rozłączył się.`);
+                        if (gameState.phase === 'SUBMIT') checkAllSubmitted();
+                        if (gameState.phase === 'VOTE') checkAllVoted();
+                        syncState();
+                    }
+                }
+            });
+        }
+
+        function broadcast(obj) {
+            Object.values(clientConns).forEach(c => {
+                if (c && c.open) {
+                    try { c.send(obj); } catch (e) {}
+                }
+            });
+        }
+
+        function broadcastLobby() {
+            broadcast({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers });
+        }
+
+        window.joinRoom = () => {
+            ensureAudio();
+            showLobbyError(null);
+            const name = (document.getElementById('player-name-input')?.value || '').trim();
+            const code = (document.getElementById('join-code-input')?.value || '').trim().toUpperCase();
+
+            if (!name) {
+                showLobbyError('Wpisz swoje imię przed dołączeniem!');
+                return;
+            }
+            if (rememberName) persistCurrentSettings();
+            if (code.length !== 4) {
+                showLobbyError('Wpisz 4-znakowy kod pokoju!');
+                return;
+            }
+
+            const btn = document.getElementById('join-room-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Łączenie...';
+            }
+
+            const doConnect = () => {
+                const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+                hostConn = conn;
+
+                const timer = setTimeout(() => {
+                    if (!roomCode) {
+                        showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
+                        resetLobbyButtons();
+                        try { conn.close(); } catch (e) {}
+                    }
+                }, 9000);
+
+                conn.on('open', () => {
+                    conn.send({
+                        type: 'JOIN_ROOM',
+                        name: name.substring(0, 16),
+                        avatarId: selectedAvatar
+                    });
+                });
+
+                conn.on('data', (msg) => {
+                    if (!msg || typeof msg !== 'object') return;
+                    if (msg.type === 'REJECT') {
+                        clearTimeout(timer);
+                        showLobbyError(msg.reason || 'Odrzucono dołączenie.');
+                        resetLobbyButtons();
+                        conn.close();
+                    } else if (msg.type === 'LOBBY_SYNC') {
+                        clearTimeout(timer);
+                        roomCode = msg.roomCode;
+                        isHost = false;
+                        lobbyPlayers = msg.lobbyPlayers || [];
+                        setNetStatus('ready', `Pokój ${roomCode}`, `Połączono z pokojem ${roomCode}`, false);
+                        resetLobbyButtons();
+                        showWaitingScreen();
+                        renderWaitingList();
+                        beep(880, 0.12);
+                    } else if (msg.type === 'GAME_SYNC') {
+                        clearTimeout(timer);
+                        gameState = msg.gameState;
+                        showGameScreen();
+                        renderGame();
+                    }
+                });
+
+                conn.on('close', () => {
+                    clearTimeout(timer);
+                    if (roomCode) {
+                        showToast('Rozłączono z hostem pokoju.');
+                        resetToLobby();
+                    }
+                });
+
+                conn.on('error', () => {
+                    clearTimeout(timer);
+                    showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
+                    resetLobbyButtons();
+                });
+            };
+
+            if (!peer || peer.destroyed) {
+                window.initPeerConnection();
+                setTimeout(() => {
+                    if (peer && !peer.destroyed) doConnect();
+                    else {
+                        showLobbyError('Brak połączenia z serwerem sygnalizacyjnym.');
+                        resetLobbyButtons();
+                    }
+                }, 1200);
+            } else if (!peerReady) {
+                peer.once('open', doConnect);
+            } else {
+                doConnect();
+            }
+        };
+
+        function showWaitingScreen() {
+            document.getElementById('header-room-pill').classList.remove('hidden');
+            document.getElementById('header-room-code').textContent = roomCode;
+            document.getElementById('leave-btn').classList.remove('hidden');
+            switchScreen('screen-waiting');
+        }
+
+        function renderWaitingList() {
+            const rounds = clampRounds(document.getElementById('rounds-number-input')?.value);
+            const useNet = Boolean(document.getElementById('external-prompts-toggle')?.checked);
+
+            document.getElementById('waiting-code').textContent = roomCode;
+            document.getElementById('waiting-count').textContent = `${lobbyPlayers.length} / 6`;
+            document.getElementById('waiting-rounds-info').textContent = `${rounds} ${rounds === 1 ? 'runda' : (rounds >= 2 && rounds <= 4 ? 'rundy' : 'rund')}`;
+            document.getElementById('waiting-net-prompts-info').textContent = `Wikipedia PL: ${useNet ? 'WŁ.' : 'WYŁ.'}`;
+            document.getElementById('waiting-categories-info').textContent = getCategorySummaryText(selectedCategories);
+
+            document.getElementById('waiting-players-list').innerHTML = lobbyPlayers.map((p, i) => {
+                const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[i % AVATARS.length];
+                const isMe = p.peerId === myPeerId;
+                return `
+                <div class="flex items-center justify-between bg-slate-950/90 border ${isMe ? 'border-fuchsia-500/60' : 'border-slate-800'} rounded-2xl px-3.5 py-2.5">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-full flex items-center justify-center text-lg border border-white/20 shrink-0" style="background:${av.color}">${av.icon}</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-white flex items-center gap-1.5 truncate">
+                                <span class="truncate">${escapeHtml(p.name)}</span>
+                                ${isMe ? '<span class="text-[10px] bg-fuchsia-600/30 text-fuchsia-300 px-1.5 py-0.5 rounded shrink-0">Ty</span>' : ''}
+                                ${i === 0 ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded shrink-0">Host</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-400">${av.name}</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
+                </div>`;
+            }).join('');
+
+            document.getElementById('host-controls').classList.toggle('hidden', !isHost);
+            document.getElementById('guest-controls').classList.toggle('hidden', isHost);
+
+            if (isHost) {
+                const ok = lobbyPlayers.length >= 2;
+                document.getElementById('start-game-btn').disabled = !ok;
+                document.getElementById('min-players-msg').classList.toggle('hidden', ok);
+            }
+        }
+
+        function createInitialGameState(playersList, totalRounds, deck, netUsedCount) {
+            const players = playersList.map((p, idx) => {
+                const av = AVATARS.find(a => a.id === p.avatarId) || AVATARS[idx % AVATARS.length];
+                return {
+                    id: idx,
+                    peerId: p.peerId,
+                    name: p.name,
+                    icon: av.icon,
+                    color: av.color,
+                    score: 0,
+                    disconnected: false
+                };
+            });
+
+            const feedNote = netUsedCount > 0
+                ? `Pobrano ${netUsedCount} haseł z polskiej Wikipedii.`
+                : 'Użyto lokalnej bazy pytań po polsku.';
+
+            return {
+                players,
+                round: 1,
+                totalRounds,
+                deck,
+                phase: 'SUBMIT',
+                submissions: {},
+                choices: [],
+                votes: {},
+                feed: [`Runda 1/${totalRounds} rozpoczęta! Wpiszcie swoje wkrętki.`, feedNote]
+            };
+        }
+
+        window.hostStartGame = async () => {
+            if (!isHost || lobbyPlayers.length < 2) return;
+            ensureAudio();
+
+            const totalRounds = clampRounds(document
