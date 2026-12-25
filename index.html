@@ -93,7 +93,6 @@
             </div>
 
             <div class="p-4 sm:p-6 space-y-4 sm:space-y-5">
-                <!-- Pasek statusu sieci -->
                 <div id="diag-box" class="bg-slate-950/90 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-2 min-w-0">
                         <span id="diag-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 animate-pulse"></span>
@@ -104,18 +103,16 @@
                     </button>
                 </div>
 
-                <!-- Baner powrotu do pokoju -->
                 <div id="rejoin-banner" class="hidden bg-indigo-950/80 border border-indigo-500/60 rounded-2xl p-3.5 flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <div class="text-xs font-bold text-indigo-200">Masz zapisany pokój: <span id="rejoin-code-label" class="font-mono text-amber-300 tracking-widest">----</span></div>
-                        <div class="text-[11px] text-indigo-300/90 truncate">Możesz wrócić jednym kliknięciem po zmianie aplikacji.</div>
+                        <div class="text-xs font-bold text-indigo-200">Masz zapisany pokój: <span id="rejoin-code-label" class="font-mono text-amber-300 tracking-widest">----</span> <span id="rejoin-role-label" class="text-[10px] uppercase text-cyan-300 ml-1"></span></div>
+                        <div class="text-[11px] text-indigo-300/90 truncate">Możesz wrócić jednym kliknięciem po odświeżeniu lub zmianie aplikacji.</div>
                     </div>
                     <button type="button" onclick="quickRejoin()" class="shrink-0 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition">
                         Wróć
                     </button>
                 </div>
 
-                <!-- Formularz gracza -->
                 <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-4">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -137,7 +134,6 @@
                         <div id="avatar-picker" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
                     </div>
 
-                    <!-- Liczba rund (1 - 50) -->
                     <div class="space-y-2 pt-1 border-t border-slate-800/80">
                         <div class="flex items-center justify-between gap-2">
                             <label for="rounds-number-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -163,7 +159,6 @@
                         </div>
                     </div>
 
-                    <!-- Wybór kategorii -->
                     <div class="space-y-2 pt-1 border-t border-slate-800/80">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -195,7 +190,6 @@
                     <span id="lobby-error-text"></span>
                 </div>
 
-                <!-- Utwórz / Dołącz -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                     <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
                         <div>
@@ -261,12 +255,15 @@
                 <div id="waiting-players-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
             </div>
 
-            <div id="host-controls" class="hidden pt-1">
+            <div id="host-controls" class="hidden pt-1 space-y-2">
                 <button type="button" id="start-game-btn" onclick="hostStartGame()" disabled
                     class="w-full min-h-[50px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-2xl shadow-lg transition text-sm sm:text-base flex items-center justify-center gap-2">
                     Rozpocznij rozgrywkę
                 </button>
-                <p id="min-players-msg" class="text-center text-xs text-amber-400 mt-2">
+                <button type="button" id="host-retry-code-btn" onclick="recoverHostIfNeeded(true)" class="hidden w-full min-h-[42px] py-2 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 font-bold rounded-xl text-xs">
+                    <i class="fa-solid fa-rotate mr-1.5"></i>Wymuś ponowne zajęcie kodu pokoju
+                </button>
+                <p id="min-players-msg" class="text-center text-xs text-amber-400 mt-1">
                     Dołączcie jeszcze co najmniej 1 znajomego (min. 2 graczy).
                 </p>
             </div>
@@ -530,9 +527,10 @@
         const MAX_ROUNDS = 50;
         const SETTINGS_STORAGE_KEY = 'wkretka_settings_v2';
         const SESSION_STORAGE_KEY = 'wkretka_session_v2';
+        const HOST_BACKUP_KEY = 'wkretka_host_backup_v2';
         const DISCONNECT_GRACE_MS = 45000;
         const HEARTBEAT_INTERVAL_MS = 8000;
-        const MAX_RECONNECT_ATTEMPTS = 6;
+        const MAX_RECONNECT_ATTEMPTS = 12;
 
         const PEER_BROKERS = [
             { label: 'PeerJS Cloud (domyślny)', opts: {} },
@@ -541,6 +539,8 @@
         let brokerIndex = 0;
         let peerConnectTimer = null;
         let createRoomTimer = null;
+        let hostRetryTimer = null;
+        let hostRetryCount = 0;
         let heartbeatTimer = null;
         let reconnectInProgress = false;
         let reconnectAttempts = 0;
@@ -678,11 +678,13 @@
                 url.searchParams.set('room', code);
                 window.history.replaceState({}, '', url.toString());
             } catch (e) {}
+            updateRejoinBanner();
         }
 
         function clearActiveSession() {
             try {
                 localStorage.removeItem(SESSION_STORAGE_KEY);
+                localStorage.removeItem(HOST_BACKUP_KEY);
                 const url = new URL(window.location.href);
                 url.searchParams.delete('room');
                 window.history.replaceState({}, '', url.toString());
@@ -702,13 +704,44 @@
             }
         }
 
+        function saveHostBackupState() {
+            if (!isHost || !roomCode) return;
+            try {
+                const cleanLobby = lobbyPlayers.map(({ disconnectTimer, ...rest }) => rest);
+                const cleanGame = gameState ? sanitizeGameState(gameState) : null;
+                localStorage.setItem(HOST_BACKUP_KEY, JSON.stringify({
+                    roomCode,
+                    rounds: clampRounds(document.getElementById('rounds-number-input')?.value),
+                    categories: selectedCategories,
+                    lobbyPlayers: cleanLobby,
+                    gameState: cleanGame,
+                    ts: Date.now()
+                }));
+            } catch (e) {}
+        }
+
+        function loadHostBackupState(code) {
+            try {
+                const raw = localStorage.getItem(HOST_BACKUP_KEY);
+                if (!raw) return null;
+                const data = JSON.parse(raw);
+                if (!data || data.roomCode !== code) return null;
+                if ((Date.now() - (data.ts || 0)) > 4 * 60 * 60 * 1000) return null;
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
         function updateRejoinBanner() {
             const banner = document.getElementById('rejoin-banner');
             const label = document.getElementById('rejoin-code-label');
+            const roleEl = document.getElementById('rejoin-role-label');
             const sess = getSavedSession();
             if (!banner || !label) return;
             if (sess && !roomCode) {
                 label.textContent = sess.roomCode;
+                if (roleEl) roleEl.textContent = sess.role === 'host' ? '(HOST)' : '(GRACZ)';
                 banner.classList.remove('hidden');
             } else {
                 banner.classList.add('hidden');
@@ -718,9 +751,15 @@
         window.quickRejoin = () => {
             const sess = getSavedSession();
             if (!sess) return;
-            const input = document.getElementById('join-code-input');
-            if (input) input.value = sess.roomCode;
-            window.joinRoom(true);
+            if (sess.role === 'host') {
+                const backup = loadHostBackupState(sess.roomCode);
+                const name = (document.getElementById('player-name-input')?.value || backup?.lobbyPlayers?.[0]?.name || 'Host').trim().substring(0, 16);
+                startHostWithCode(sess.roomCode, name, true);
+            } else {
+                const input = document.getElementById('join-code-input');
+                if (input) input.value = sess.roomCode;
+                window.joinRoom(true);
+            }
         };
 
         let audioCtx = null;
@@ -962,6 +1001,7 @@
 
             if (roomCode && !gameState && isHost) {
                 renderWaitingList();
+                saveHostBackupState();
             }
 
             window.closeSettingsModal();
@@ -1149,12 +1189,17 @@
         function cleanupPeer() {
             clearTimeout(peerConnectTimer);
             clearTimeout(createRoomTimer);
+            clearTimeout(hostRetryTimer);
             stopHeartbeat();
             try {
                 if (hostConn) { hostConn.close(); hostConn = null; }
                 Object.values(clientConns).forEach(c => { try { c.close(); } catch (e) {} });
                 clientConns = {};
-                if (peer) { peer.destroy(); peer = null; }
+                if (peer) {
+                    try { peer.removeAllListeners(); } catch (e) {}
+                    peer.destroy();
+                    peer = null;
+                }
             } catch (e) {}
             peerReady = false;
             myPeerId = null;
@@ -1188,10 +1233,18 @@
             }
         }
 
+        function toggleHostRetryButton(show) {
+            const btn = document.getElementById('host-retry-code-btn');
+            if (btn) btn.classList.toggle('hidden', !show);
+        }
+
         // Ochrona i odzyskiwanie połączenia założyciela pokoju (hosta)
-        async function recoverHostIfNeeded() {
+        async function recoverHostIfNeeded(manualReset = false) {
             if (!isHost || !roomCode || hostRecovering) return;
+            if (manualReset) hostRetryCount = 0;
             hostRecovering = true;
+            clearTimeout(hostRetryTimer);
+
             try {
                 if (peer && !peer.destroyed && peer.disconnected) {
                     try {
@@ -1200,33 +1253,62 @@
                         return;
                     } catch (e) {}
                 }
-                if (!peer || peer.destroyed) {
-                    const hostPeerId = PEER_PREFIX + roomCode;
-                    const hp = new Peer(hostPeerId, buildPeerConfig());
-                    peer = hp;
-                    setNetStatus('connecting', `Odtwarzam pokój ${roomCode}...`, 'Rejestracja kodu hosta', false);
 
-                    hp.on('open', (id) => {
-                        myPeerId = id;
-                        peerReady = true;
-                        startHeartbeat();
-                        setNetStatus('ready', `Host pokoju ${roomCode}`, 'Przywrócono pokój', false);
-                        showToast('Przywrócono połączenie hosta!');
-                    });
-                    hp.on('disconnected', () => {
-                        if (hp && !hp.destroyed) {
-                            try { hp.reconnect(); } catch (e) {}
-                        }
-                    });
-                    hp.on('connection', (conn) => handleIncomingClient(conn));
-                    hp.on('error', () => {
-                        setNetStatus('error', 'Kod zajęty / brak hosta', 'Utwórz nowy pokój lub poczekaj', true);
-                    });
+                if (peer && !peer.destroyed) {
+                    try { peer.removeAllListeners(); } catch (e) {}
+                    try { peer.destroy(); } catch (e) {}
+                    peer = null;
                 }
+
+                const hostPeerId = PEER_PREFIX + roomCode;
+                const hp = new Peer(hostPeerId, buildPeerConfig());
+                peer = hp;
+                setNetStatus('connecting', `Odtwarzam pokój ${roomCode}...`, 'Rejestracja kodu hosta', false);
+
+                hp.on('open', (id) => {
+                    hostRetryCount = 0;
+                    myPeerId = id;
+                    peerReady = true;
+                    toggleHostRetryButton(false);
+                    startHeartbeat();
+                    saveHostBackupState();
+                    setNetStatus('ready', `Host pokoju ${roomCode}`, 'Przywrócono pokój', false);
+                    showToast(`Przywrócono pokój ${roomCode}!`);
+                    if (gameState) {
+                        syncState();
+                    } else {
+                        broadcastLobby();
+                        renderWaitingList();
+                    }
+                });
+
+                hp.on('disconnected', () => {
+                    if (hp && !hp.destroyed) {
+                        try { hp.reconnect(); } catch (e) {}
+                    }
+                });
+
+                hp.on('connection', (conn) => handleIncomingClient(conn));
+
+                hp.on('error', (err) => {
+                    if (err?.type === 'unavailable-id' && hostRetryCount < 15) {
+                        hostRetryCount++;
+                        toggleHostRetryButton(true);
+                        setNetStatus('connecting', `Zwalnianie ${roomCode} (${hostRetryCount}/15)...`, 'Czekam na zwolnienie ID hosta', false);
+                        hostRetryTimer = setTimeout(() => {
+                            hostRecovering = false;
+                            recoverHostIfNeeded(false);
+                        }, 2000);
+                        return;
+                    }
+                    toggleHostRetryButton(true);
+                    setNetStatus('error', 'Kod zajęty / brak hosta', 'Kliknij Wymuś ponowne zajęcie kodu lub utwórz nowy pokój', true);
+                });
             } finally {
-                setTimeout(() => { hostRecovering = false; }, 2000);
+                setTimeout(() => { hostRecovering = false; }, 1200);
             }
         }
+        window.recoverHostIfNeeded = recoverHostIfNeeded;
 
         // Awaryjne przejęcie pokoju przez gracza, gdy host zniknie na stałe
         window.promoteSelfToHost = () => {
@@ -1359,32 +1441,12 @@
             return code;
         }
 
-        window.createRoom = () => {
-            ensureAudio();
-            showLobbyError(null);
-            const nameInput = document.getElementById('player-name-input');
-            const name = (nameInput ? nameInput.value : '').trim() || (pendingHostPlayers ? 'Nowy Host' : '');
-            if (!name) {
-                showLobbyError('Wpisz swoje imię przed utworzeniem pokoju!');
-                return;
-            }
-            if (rememberName) persistCurrentSettings();
-            if (typeof Peer === 'undefined') {
-                showLobbyError('Brak biblioteki PeerJS.');
-                return;
-            }
-
-            const btn = document.getElementById('create-room-btn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Tworzenie...';
-            }
-
+        function startHostWithCode(code, name, isResume = false) {
             cleanupPeer();
-            const code = genRoomCode();
+            hostRetryCount = 0;
             const hostPeerId = PEER_PREFIX + code;
 
-            setNetStatus('connecting', 'Tworzenie pokoju...', `Rejestrowanie pokoju ${code}...`, false);
+            setNetStatus('connecting', isResume ? `Wznawiam ${code}...` : 'Tworzenie pokoju...', `Rejestrowanie pokoju ${code}...`, false);
 
             createRoomTimer = setTimeout(() => {
                 if (!roomCode) {
@@ -1406,8 +1468,11 @@
                     roomCode = code;
                     isHost = true;
                     reconnectAttempts = 0;
+                    toggleHostRetryButton(false);
                     setHostLostUi(false);
                     saveActiveSession(code, 'host');
+
+                    const backup = isResume ? loadHostBackupState(code) : null;
 
                     if (pendingHostPlayers && pendingHostPlayers.length > 0) {
                         lobbyPlayers = pendingHostPlayers.map(p => ({
@@ -1427,6 +1492,40 @@
                         }
                         pendingHostPlayers = null;
                         pendingHostGameState = null;
+                    } else if (backup && Array.isArray(backup.lobbyPlayers) && backup.lobbyPlayers.length > 0) {
+                        if (Array.isArray(backup.categories) && backup.categories.length > 0) {
+                            selectedCategories = backup.categories;
+                            renderLobbyCategories();
+                        }
+                        if (backup.rounds) {
+                            window.setRoundsCount(backup.rounds);
+                        }
+                        lobbyPlayers = backup.lobbyPlayers.map((p, idx) =>
+                            (p.token === myPlayerToken || idx === 0)
+                                ? { ...p, peerId: id, token: myPlayerToken, name: name || p.name, disconnected: false }
+                                : { ...p, disconnected: true }
+                        );
+                        if (backup.gameState) {
+                            const oldHostPeerId = backup.gameState.players?.[0]?.peerId;
+                            gameState = {
+                                ...backup.gameState,
+                                players: backup.gameState.players.map((p, idx) =>
+                                    (p.token === myPlayerToken || idx === 0)
+                                        ? { ...p, peerId: id, token: myPlayerToken, name: name || p.name, disconnected: false }
+                                        : { ...p, disconnected: true }
+                                )
+                            };
+                            if (oldHostPeerId && oldHostPeerId !== id) {
+                                if (gameState.submissions?.[oldHostPeerId]) {
+                                    gameState.submissions[id] = gameState.submissions[oldHostPeerId];
+                                    delete gameState.submissions[oldHostPeerId];
+                                }
+                                if (gameState.votes?.[oldHostPeerId]) {
+                                    gameState.votes[id] = gameState.votes[oldHostPeerId];
+                                    delete gameState.votes[oldHostPeerId];
+                                }
+                            }
+                        }
                     } else {
                         lobbyPlayers = [{
                             peerId: id,
@@ -1437,6 +1536,7 @@
                         }];
                     }
 
+                    saveHostBackupState();
                     setNetStatus('ready', `Host pokoju ${code}`, `Pokój ${code} aktywny`, false);
                     resetLobbyButtons();
                     startHeartbeat();
@@ -1444,10 +1544,11 @@
                     if (gameState) {
                         showGameScreen();
                         syncState();
-                        showToast(`Przejęto pokój! Nowy kod: ${code}`);
+                        showToast(isResume ? `Przywrócono grę w pokoju ${code}!` : `Przejęto pokój! Nowy kod: ${code}`);
                     } else {
                         showWaitingScreen();
                         renderWaitingList();
+                        if (isResume) showToast(`Przywrócono pokój ${code}!`);
                     }
                     beep(784, 0.12);
                 });
@@ -1463,6 +1564,12 @@
                 hp.on('error', (err) => {
                     clearTimeout(createRoomTimer);
                     if (err.type === 'unavailable-id') {
+                        if (isResume && hostRetryCount < 15) {
+                            hostRetryCount++;
+                            setNetStatus('connecting', `Zwalnianie ${code} (${hostRetryCount}/15)...`, 'Czekam na zwolnienie ID hosta', false);
+                            hostRetryTimer = setTimeout(() => startHostWithCode(code, name, true), 2000);
+                            return;
+                        }
                         resetLobbyButtons();
                         window.createRoom();
                         return;
@@ -1480,6 +1587,31 @@
                 showLobbyError('Błąd tworzenia pokoju P2P.');
                 resetLobbyButtons();
             }
+        }
+
+        window.createRoom = () => {
+            ensureAudio();
+            showLobbyError(null);
+            const nameInput = document.getElementById('player-name-input');
+            const name = (nameInput ? nameInput.value : '').trim() || (pendingHostPlayers ? 'Nowy Host' : '');
+            if (!name) {
+                showLobbyError('Wpisz swoje imię przed utworzeniem pokoju!');
+                return;
+            }
+            if (rememberName) persistCurrentSettings();
+            if (typeof Peer === 'undefined') {
+                showLobbyError('Brak biblioteki PeerJS.');
+                return;
+            }
+
+            const btn = document.getElementById('create-room-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Tworzenie...';
+            }
+
+            const code = genRoomCode();
+            startHostWithCode(code, name, false);
         };
 
         function handleIncomingClient(conn) {
@@ -1524,7 +1656,7 @@
                                 });
                             }
 
-                            conn.send({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers, myPeerId: conn.peer });
+                            conn.send({ type: 'LOBBY_SYNC', roomCode, lobbyPlayers: lobbyPlayers.map(({ disconnectTimer, ...rest }) => rest), myPeerId: conn.peer });
                             conn.send({ type: 'GAME_SYNC', gameState: sanitizeGameState(gameState) });
                             pushFeed(`🔄 ${existing.name} wrócił do gry!`);
                             showToast(`${existing.name} wrócił do gry!`);
@@ -1549,6 +1681,7 @@
                         clientConns[conn.peer] = conn;
                         broadcastLobby();
                         renderWaitingList();
+                        saveHostBackupState();
                         return;
                     }
 
@@ -1577,6 +1710,7 @@
                     beep(880, 0.12);
                     broadcastLobby();
                     renderWaitingList();
+                    saveHostBackupState();
                 } else if (msg.type === 'SUBMIT_LIE') {
                     if (!gameState || gameState.phase !== 'SUBMIT') return;
                     const text = (msg.text || '').trim().substring(0, 110);
@@ -1604,11 +1738,13 @@
                         gone.disconnected = true;
                         renderWaitingList();
                         broadcastLobby();
+                        saveHostBackupState();
                         gone.disconnectTimer = setTimeout(() => {
                             if (gone.disconnected && gameState === null) {
                                 lobbyPlayers = lobbyPlayers.filter(p => p.token !== gone.token);
                                 broadcastLobby();
                                 renderWaitingList();
+                                saveHostBackupState();
                             }
                         }, DISCONNECT_GRACE_MS);
                     }
@@ -1687,6 +1823,8 @@
                         if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
                             setHostLostUi(true, `Host pokoju ${code} nie odpowiada. Możesz przejąć pokój lub wrócić do lobby.`);
                             setNetStatus('error', 'Brak hosta', 'Możesz przejąć pokój jako nowy host', true);
+                        } else if (isRejoin && roomCode) {
+                            scheduleAutoReconnect();
                         } else {
                             showLobbyError('Nie znaleziono pokoju ' + code + ' lub brak odpowiedzi hosta.');
                         }
@@ -1762,6 +1900,8 @@
                     reconnectInProgress = false;
                     if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
                         setHostLostUi(true, `Nie udało się połączyć z hostem pokoju ${code}.`);
+                    } else if (isRejoin && roomCode) {
+                        scheduleAutoReconnect();
                     } else {
                         showLobbyError('Nie udało się połączyć z pokojem ' + code + '.');
                     }
@@ -1805,13 +1945,13 @@
                 } else {
                     reconnectInProgress = false;
                 }
-            }, 1500);
+            }, 1800);
         }
 
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden && roomCode) {
                 if (isHost) {
-                    recoverHostIfNeeded();
+                    recoverHostIfNeeded(false);
                 } else {
                     if (peer && peer.disconnected && !peer.destroyed) {
                         try { peer.reconnect(); } catch (e) {}
@@ -1827,7 +1967,7 @@
         window.addEventListener('pageshow', (e) => {
             if (e.persisted && roomCode) {
                 if (isHost) {
-                    recoverHostIfNeeded();
+                    recoverHostIfNeeded(false);
                 } else {
                     if (peer && peer.disconnected && !peer.destroyed) {
                         try { peer.reconnect(); } catch (e) {}
@@ -1843,7 +1983,7 @@
         window.addEventListener('online', () => {
             if (roomCode) {
                 if (isHost) {
-                    recoverHostIfNeeded();
+                    recoverHostIfNeeded(false);
                 } else if (!hostConn || !hostConn.open) {
                     reconnectAttempts = 0;
                     scheduleAutoReconnect();
@@ -1931,6 +2071,7 @@
             const totalRounds = clampRounds(document.getElementById('rounds-number-input')?.value);
             const deck = buildRoundDeck(totalRounds);
             gameState = createInitialGameState(lobbyPlayers, totalRounds, deck);
+            saveHostBackupState();
             showGameScreen();
             syncState();
             beep(988, 0.15);
@@ -1949,6 +2090,7 @@
             const totalRounds = clampRounds(gameState.totalRounds);
             const deck = buildRoundDeck(totalRounds);
             gameState = createInitialGameState(active, totalRounds, deck);
+            saveHostBackupState();
             syncState();
         };
 
@@ -2033,6 +2175,7 @@
                 gameState.votes = {};
                 pushFeed(`Runda ${gameState.round}/${gameState.totalRounds} — wymyślcie kolejną wkrętkę!`);
             }
+            saveHostBackupState();
             syncState();
         };
 
@@ -2095,12 +2238,16 @@
         function syncState() {
             if (isHost) {
                 lastGameState = sanitizeGameState(gameState);
+                saveHostBackupState();
                 broadcast({ type: 'GAME_SYNC', gameState: lastGameState });
             }
             renderGame();
         }
 
         function showGameScreen() {
+            document.getElementById('header-room-pill').classList.remove('hidden');
+            document.getElementById('header-room-code').textContent = roomCode;
+            document.getElementById('leave-btn').classList.remove('hidden');
             switchScreen('screen-game');
         }
 
@@ -2308,6 +2455,7 @@
         };
 
         window.resetToLobby = () => {
+            cleanupPeer();
             roomCode = null;
             isHost = false;
             gameState = null;
@@ -2317,6 +2465,7 @@
             lobbyPlayers = [];
             reconnectInProgress = false;
             reconnectAttempts = 0;
+            toggleHostRetryButton(false);
             setHostLostUi(false);
             document.getElementById('header-room-pill').classList.add('hidden');
             document.getElementById('leave-btn').classList.add('hidden');
@@ -2368,7 +2517,25 @@
             renderLobbyCategories();
             checkUrlInvite();
             updateRejoinBanner();
+
+            const sess = getSavedSession();
+            if (sess && sess.role === 'host') {
+                const backup = loadHostBackupState(sess.roomCode);
+                const name = (document.getElementById('player-name-input')?.value || backup?.lobbyPlayers?.[0]?.name || 'Host').trim().substring(0, 16);
+                startHostWithCode(sess.roomCode, name, true);
+                return;
+            }
+
             window.initPeerConnection(false);
+            if (sess && sess.role === 'guest') {
+                const input = document.getElementById('join-code-input');
+                if (input) input.value = sess.roomCode;
+                setTimeout(() => {
+                    if (!roomCode && (document.getElementById('player-name-input')?.value || '').trim()) {
+                        window.joinRoom(true);
+                    }
+                }, 900);
+            }
         });
     </script>
 </body>
