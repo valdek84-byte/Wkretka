@@ -146,6 +146,13 @@
       margin-top: 10px;
     }
 
+    .row-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
     .room-code-box {
       background: var(--bg);
       border: 1px dashed var(--accent);
@@ -213,6 +220,11 @@
       border-color: #3b82f6;
     }
 
+    .badge.offline {
+      color: #fde047;
+      border-color: #eab308;
+    }
+
     .view { display: none; }
     .view.active { display: block; }
 
@@ -224,7 +236,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px;
-      max-height: 150px;
+      max-height: 160px;
       overflow-y: auto;
     }
 
@@ -246,7 +258,7 @@
       <div class="card">
         <h2>Wejdź do pokoju</h2>
         <p class="muted">
-          Jeśli odświeżysz stronę jako założyciel pokoju lub gracz, aplikacja automatycznie przywróci Twoją sesję.
+          Po odświeżeniu strony zarówno założyciel pokoju (host), jak i pozostali gracze wracają automatycznie do swojej sesji.
         </p>
         <div id="homeBanner" class="banner error"></div>
 
@@ -259,7 +271,13 @@
       <div class="card">
         <h2>Dołącz kodem</h2>
         <label for="joinCode">4-znakowy kod pokoju</label>
-        <input id="joinCode" type="text" maxlength="4" placeholder="ABCD" style="text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700;" />
+        <input
+          id="joinCode"
+          type="text"
+          maxlength="4"
+          placeholder="ABCD"
+          style="text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700;"
+        />
         <button id="btnJoinRoom" type="button" class="secondary">Dołącz do pokoju</button>
       </div>
     </section>
@@ -267,6 +285,16 @@
     <!-- EKRAN POKOJU -->
     <section id="view-room" class="view">
       <div id="roomBanner" class="banner"></div>
+
+      <div id="recoveryActions" class="card" style="display: none;">
+        <p class="muted" style="margin-bottom: 8px;">
+          Jeśli poprzednie połączenie nie zostało jeszcze zwolnione przez serwer, możesz ponowić próbę teraz lub otworzyć nowy kod.
+        </p>
+        <div class="row-actions">
+          <button id="btnRetryNow" type="button" class="secondary">Ponów teraz</button>
+          <button id="btnNewRoomCode" type="button">Nowy kod pokoju</button>
+        </div>
+      </div>
 
       <div class="card">
         <div class="room-code-box">
@@ -280,10 +308,10 @@
         <h2>Gracze w pokoju (<span id="playerCount">0</span>)</h2>
         <ul class="players" id="playersList"></ul>
 
-        <!-- Przykładowa akcja współdzielonego stanu -->
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
           <p class="muted" style="margin-bottom: 8px;">
-            Licznik rundy / stanu (zostaje zachowany po F5 hosta): <strong id="gameCounter" style="color: #fff;">0</strong>
+            Licznik rundy / stanu (zachowany po F5 hosta):
+            <strong id="gameCounter" style="color: #fff;">0</strong>
           </p>
           <button id="btnIncCounter" type="button" class="secondary">+1 do wspólnego licznika</button>
         </div>
@@ -300,11 +328,12 @@
 
   <script>
     // =========================================================================
-    // STAŁE I KONFIGURACJA PEERJS (WebRTC + STUN Google)
+    // KONFIGURACJA PEERJS (WebRTC P2P + Google STUN)
     // =========================================================================
-    const SESSION_KEY = "p2p_room_session_v2";
-    const ROOM_STATE_KEY = "p2p_host_state_v2";
-    const PEER_PREFIX = "moja-gra-pokoj-"; // zmień na własny unikalny prefiks w swojej grze
+    const SESSION_KEY = "p2p_room_session_v3";
+    const ROOM_STATE_KEY = "p2p_host_state_v3";
+    const PLAYER_ID_KEY = "p2p_player_id_v3";
+    const PEER_PREFIX = "moja-gra-pokoj-";
 
     const ICE_CONFIG = {
       iceServers: [
@@ -313,21 +342,21 @@
       ]
     };
 
-    const MAX_HOST_RETRIES = 15;      // ile razy host próbuje odzyskać swoje ID po F5
-    const HOST_RETRY_DELAY_MS = 2000; // odstęp między próbami hosta
+    const MAX_HOST_RETRIES = 15;
+    const HOST_RETRY_DELAY_MS = 2000;
+    const CLIENT_MAX_RETRIES = 24;
     const CLIENT_RETRY_DELAY_MS = 2500;
-    const CLIENT_MAX_RETRIES = 24;    // 60 sekund oczekiwania na powrót hosta
 
     // =========================================================================
     // STAN APLIKACJI
     // =========================================================================
     let peer = null;
-    let hostConn = null;            // używane przez klienta
-    let clientConns = new Map();    // playerId -> DataConnection (używane przez hosta)
-    let session = null;             // { roomCode, role, name, playerId }
+    let hostConn = null;
+    let clientConns = new Map(); // playerId -> DataConnection
+    let session = null;          // { roomCode, role, name, playerId }
     let roomState = {
       counter: 0,
-      players: []                   // [{ id, name, role, connected }]
+      players: []                // [{ id, name, role, connected }]
     };
 
     let hostRetryTimer = null;
@@ -336,23 +365,22 @@
     let clientRetryCount = 0;
     let isIntentionalLeave = false;
 
+    const $ = (id) => document.getElementById(id);
+
     // =========================================================================
     // POMOCNICZE FUNKCJE UI / STORAGE
     // =========================================================================
-    const $ = (id) => document.getElementById(id);
-
     function log(msg) {
       const box = $("debugLog");
       if (!box) return;
       const line = document.createElement("div");
-      const time = new Date().toLocaleTimeString("pl-PL");
-      line.textContent = `[${time}] ${msg}`;
+      line.textContent = `[${new Date().toLocaleTimeString("pl-PL")}] ${msg}`;
       box.prepend(line);
     }
 
     function setStatus(state, text) {
       const dot = $("statusDot");
-      dot.className = "dot " + state; // ok | warn | err
+      dot.className = "dot " + state;
       $("statusText").textContent = text;
     }
 
@@ -373,6 +401,10 @@
       el.classList.add("show");
     }
 
+    function toggleRecoveryActions(show) {
+      $("recoveryActions").style.display = show ? "block" : "none";
+    }
+
     function randomCode(len = 4) {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let out = "";
@@ -383,18 +415,19 @@
     }
 
     function getOrCreatePlayerId() {
-      let id = localStorage.getItem("p2p_player_id");
+      let id = localStorage.getItem(PLAYER_ID_KEY);
       if (!id) {
         id = "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-        localStorage.setItem("p2p_player_id", id);
+        localStorage.setItem(PLAYER_ID_KEY, id);
       }
       return id;
     }
 
     function saveSession(data) {
       session = data;
-      localStorage.setItem(SESSION_KEY, JSON.stringify(data));
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
+      const raw = JSON.stringify(data);
+      localStorage.setItem(SESSION_KEY, raw);
+      sessionStorage.setItem(SESSION_KEY, raw);
     }
 
     function loadSession() {
@@ -445,8 +478,16 @@
         nameSpan.textContent = p.name + (p.id === session.playerId ? " (Ty)" : "");
 
         const badge = document.createElement("span");
-        badge.className = "badge" + (p.role === "host" ? " host" : "");
-        badge.textContent = p.role === "host" ? "HOST" : (p.connected === false ? "ŁĄCZENIE..." : "GRACZ");
+        if (p.role === "host") {
+          badge.className = "badge host";
+          badge.textContent = "HOST";
+        } else if (p.connected === false) {
+          badge.className = "badge offline";
+          badge.textContent = "ŁĄCZENIE...";
+        } else {
+          badge.className = "badge";
+          badge.textContent = "GRACZ";
+        }
 
         li.appendChild(nameSpan);
         li.appendChild(badge);
@@ -454,12 +495,21 @@
       });
     }
 
+    function clearTimers() {
+      if (hostRetryTimer) {
+        clearTimeout(hostRetryTimer);
+        hostRetryTimer = null;
+      }
+      if (clientRetryTimer) {
+        clearTimeout(clientRetryTimer);
+        clientRetryTimer = null;
+      }
+    }
+
     function cleanupPeer() {
-      clearTimeout(hostRetryTimer);
-      clearTimeout(clientRetryTimer);
-      hostRetryTimer = null;
-      clientRetryTimer = null;
+      clearTimers();
       if (peer) {
+        try { peer.removeAllListeners(); } catch {}
         try { peer.destroy(); } catch {}
         peer = null;
       }
@@ -472,19 +522,21 @@
     // =========================================================================
     function startHost(roomCode, name, isResume = false) {
       isIntentionalLeave = false;
+      hostRetryCount = 0;
+      toggleRecoveryActions(false);
       cleanupPeer();
 
       const playerId = getOrCreatePlayerId();
       saveSession({ roomCode, role: "host", name, playerId });
 
-      // Odtwórz zapisany stan pokoju, jeśli host właśnie odświeżył stronę
       if (isResume) {
         const saved = loadHostState(roomCode);
-        if (saved) {
+        if (saved && Array.isArray(saved.players)) {
           roomState = saved;
-          // Oznacz innych jako chwilowo rozłączonych, dopóki sami nie dołączą z powrotem
           roomState.players = roomState.players.map((p) =>
-            p.id === playerId ? { ...p, name, role: "host", connected: true } : { ...p, connected: false }
+            p.id === playerId
+              ? { ...p, name, role: "host", connected: true }
+              : { ...p, connected: false }
           );
           if (!roomState.players.some((p) => p.id === playerId)) {
             roomState.players.unshift({ id: playerId, name, role: "host", connected: true });
@@ -504,18 +556,25 @@
     }
 
     function connectHostPeer(roomCode, isResume) {
+      clearTimers();
+      if (peer) {
+        try { peer.removeAllListeners(); } catch {}
+        try { peer.destroy(); } catch {}
+        peer = null;
+      }
+
       const hostPeerId = PEER_PREFIX + roomCode;
       setStatus("warn", isResume ? "Wznawiam pokój..." : "Tworzenie pokoju...");
-      if (isResume) {
-        showBanner("roomBanner", "Odzyskiwanie pokoju po odświeżeniu — proszę czekać...");
-      } else {
-        showBanner("roomBanner", "");
-      }
+      showBanner(
+        "roomBanner",
+        isResume ? "Odzyskiwanie pokoju po odświeżeniu — proszę czekać..." : ""
+      );
 
       peer = new Peer(hostPeerId, { debug: 1, config: ICE_CONFIG });
 
       peer.on("open", (id) => {
         hostRetryCount = 0;
+        toggleRecoveryActions(false);
         setStatus("ok", "Online (Host)");
         showBanner("roomBanner", "");
         log(`Host połączony jako: ${id}`);
@@ -527,12 +586,13 @@
         log(`Przychodzące połączenie od: ${conn.peer}`);
         conn.on("data", (msg) => handleHostMessage(conn, msg));
         conn.on("close", () => {
-          for (const [pid, c] of clientConns.entries()) {
-            if (c === conn) {
+          for (const [pid, activeConn] of clientConns.entries()) {
+            // Ignoruj zdarzenie close ze starego połączenia, jeśli gracz już otworzył nowe
+            if (activeConn === conn) {
               clientConns.delete(pid);
               const pl = roomState.players.find((p) => p.id === pid);
               if (pl) pl.connected = false;
-              log(`Gracz rozłączony: ${pid} (czeka na powrót)`);
+              log(`Gracz rozłączony: ${pid} (oczekuje na powrót)`);
               saveHostState();
               renderRoom();
               broadcastState();
@@ -545,30 +605,41 @@
       peer.on("disconnected", () => {
         if (isIntentionalLeave) return;
         setStatus("warn", "Utracono sygnał — wznawiam...");
-        log("Host stracił połączenie z brokerem PeerJS — próba reconnect().");
-        try { peer.reconnect(); } catch {}
+        log("Host stracił połączenie z serwerem sygnalizacyjnym — reconnect().");
+        try {
+          if (peer && !peer.destroyed) peer.reconnect();
+        } catch {}
       });
 
       peer.on("error", (err) => {
+        if (isIntentionalLeave) return;
         log(`Błąd PeerJS (Host): ${err.type}`);
+
         if (err.type === "unavailable-id") {
-          // Kluczowa poprawka: po F5 serwer sygnalizacyjny jeszcze chwilę trzyma stare ID hosta!
           if (hostRetryCount < MAX_HOST_RETRIES) {
             hostRetryCount++;
-            setStatus("warn", `Zwolnienie pokoju (${hostRetryCount}/${MAX_HOST_RETRIES})...`);
+            setStatus("warn", `Zwalnianie pokoju (${hostRetryCount}/${MAX_HOST_RETRIES})`);
             showBanner(
               "roomBanner",
               `Serwer zwalnia Twoje poprzednie połączenie hosta. Automatyczna próba ${hostRetryCount}/${MAX_HOST_RETRIES}...`
             );
-            try { peer.destroy(); } catch {}
-            hostRetryTimer = setTimeout(() => connectHostPeer(roomCode, true), HOST_RETRY_DELAY_MS);
+            toggleRecoveryActions(true);
+            hostRetryTimer = setTimeout(() => {
+              connectHostPeer(roomCode, true);
+            }, HOST_RETRY_DELAY_MS);
             return;
           }
-          setStatus("err", "ID zajęte");
-          showBanner("roomBanner", "Nie udało się odzyskać tego samego kodu pokoju (nadal zajęty). Spróbuj odświeżyć za kilka sekund.", true);
+          setStatus("err", "Kod zajęty");
+          showBanner(
+            "roomBanner",
+            "Stary identyfikator pokoju nadal jest zajęty na serwerze. Użyj przycisku poniżej, aby ponowić próbę lub otworzyć nowy kod.",
+            true
+          );
+          toggleRecoveryActions(true);
         } else {
           setStatus("err", "Błąd sieci");
           showBanner("roomBanner", `Błąd połączenia: ${err.type}`, true);
+          toggleRecoveryActions(true);
         }
       });
     }
@@ -578,16 +649,27 @@
 
       if (msg.type === "HELLO") {
         const { playerId, name } = msg;
+        if (!playerId) return;
+
+        const oldConn = clientConns.get(playerId);
+        if (oldConn && oldConn !== conn) {
+          try { oldConn.close(); } catch {}
+        }
         clientConns.set(playerId, conn);
 
         const existing = roomState.players.find((p) => p.id === playerId);
         if (existing) {
-          existing.name = name;
+          existing.name = name || existing.name;
           existing.connected = true;
-          log(`Gracz wrócił do pokoju: ${name}`);
+          log(`Gracz wrócił do pokoju: ${existing.name}`);
         } else {
-          roomState.players.push({ id: playerId, name, role: "client", connected: true });
-          log(`Nowy gracz dołączył: ${name}`);
+          roomState.players.push({
+            id: playerId,
+            name: name || "Gracz",
+            role: "client",
+            connected: true
+          });
+          log(`Nowy gracz dołączył: ${name || "Gracz"}`);
         }
 
         saveHostState();
@@ -607,16 +689,18 @@
       const payload = { type: "STATE_SYNC", state: roomState };
       for (const conn of clientConns.values()) {
         if (conn && conn.open) {
-          conn.send(payload);
+          try { conn.send(payload); } catch {}
         }
       }
     }
 
     // =========================================================================
-    // LOGIKA KLIENTA (GRACZA) — z automatycznym czekaniem na powrót hosta
+    // LOGIKA KLIENTA (GRACZA)
     // =========================================================================
     function startClient(roomCode, name, isResume = false) {
       isIntentionalLeave = false;
+      clientRetryCount = 0;
+      toggleRecoveryActions(false);
       cleanupPeer();
 
       const playerId = getOrCreatePlayerId();
@@ -636,10 +720,13 @@
       peer.on("disconnected", () => {
         if (isIntentionalLeave) return;
         setStatus("warn", "Ponawiam sygnał...");
-        try { peer.reconnect(); } catch {}
+        try {
+          if (peer && !peer.destroyed) peer.reconnect();
+        } catch {}
       });
 
       peer.on("error", (err) => {
+        if (isIntentionalLeave) return;
         log(`Błąd PeerJS (Klient): ${err.type}`);
         if (err.type === "peer-unavailable") {
           scheduleClientReconnect("Host odświeża stronę lub pokój chwilowo niedostępny...");
@@ -650,7 +737,17 @@
     }
 
     function connectToHost() {
-      if (!peer || peer.destroyed || !session) return;
+      if (isIntentionalLeave || !session) return;
+
+      if (!peer || peer.destroyed) {
+        startClient(session.roomCode, session.name, true);
+        return;
+      }
+
+      if (peer.disconnected) {
+        try { peer.reconnect(); } catch {}
+      }
+
       const hostPeerId = PEER_PREFIX + session.roomCode;
       log(`Łączenie z hostem: ${hostPeerId}`);
 
@@ -659,7 +756,8 @@
 
       conn.on("open", () => {
         clientRetryCount = 0;
-        clearTimeout(clientRetryTimer);
+        clearTimers();
+        toggleRecoveryActions(false);
         setStatus("ok", "Online (Gracz)");
         showBanner("roomBanner", "");
         log("Połączono z hostem!");
@@ -679,23 +777,27 @@
       });
 
       conn.on("close", () => {
-        if (isIntentionalLeave) return;
+        if (isIntentionalLeave || hostConn !== conn) return;
         scheduleClientReconnect("Host odświeża połączenie — nie opuszczaj pokoju, łączę ponownie...");
       });
 
       conn.on("error", () => {
-        if (isIntentionalLeave) return;
+        if (isIntentionalLeave || hostConn !== conn) return;
         scheduleClientReconnect("Utracono połączenie z hostem — ponawiam próbę...");
       });
     }
 
     function scheduleClientReconnect(message) {
       if (isIntentionalLeave) return;
-      clearTimeout(clientRetryTimer);
+      clearTimers();
 
       if (clientRetryCount >= CLIENT_MAX_RETRIES) {
         setStatus("err", "Rozłączono");
-        showBanner("roomBanner", "Host nie wrócił w wyznaczonym czasie. Możesz spróbować odświeżyć stronę lub opuścić pokój.", true);
+        showBanner(
+          "roomBanner",
+          "Host nie wrócił w wyznaczonym czasie. Możesz spróbować odświeżyć stronę lub opuścić pokój.",
+          true
+        );
         return;
       }
 
@@ -704,7 +806,6 @@
       showBanner("roomBanner", `${message} (próba ${clientRetryCount}/${CLIENT_MAX_RETRIES})`);
 
       clientRetryTimer = setTimeout(() => {
-        if (!peer || peer.destroyed) return;
         connectToHost();
       }, CLIENT_RETRY_DELAY_MS);
     }
@@ -727,6 +828,23 @@
       }
       showBanner("homeBanner", "");
       startClient(code, name, false);
+    };
+
+    $("btnRetryNow").onclick = () => {
+      if (!session) return;
+      hostRetryCount = 0;
+      if (session.role === "host") {
+        connectHostPeer(session.roomCode, true);
+      } else {
+        clientRetryCount = 0;
+        connectToHost();
+      }
+    };
+
+    $("btnNewRoomCode").onclick = () => {
+      if (!session || session.role !== "host") return;
+      const newCode = randomCode(4);
+      startHost(newCode, session.name, false);
     };
 
     $("btnIncCounter").onclick = () => {
@@ -755,6 +873,7 @@
 
     $("btnLeaveRoom").onclick = () => {
       isIntentionalLeave = true;
+      toggleRecoveryActions(false);
       cleanupPeer();
       clearSession();
       setStatus("err", "Rozłączono");
